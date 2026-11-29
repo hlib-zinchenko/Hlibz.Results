@@ -42,7 +42,7 @@ Four NuGet packages released together from one tag (plus a build tool packed ins
   the inferred `200 Result<T>` for `200 T`/`200 ResultEnvelope<T>`; `Internal/ResultEndpoints`),
   the auth gate's error body
   (`Internal/ErrorResponseAuthorizationResultHandler`, only on a 401/403, written as the ambient
-  `Unauthorized`/`Forbidden`: a scheme's redirect, such as the cookie login 302, is left as it is), `WriteErrorAsync`, `AddErrorCodeCatalog` +
+  `Unauthorized`/`Forbidden`: a scheme's redirect, such as the cookie login 302, is left as it is), `WriteErrorAsync`, the rate limiter's rejections (`RateLimiterErrorResponseExtensions.UseErrorResponses`: `RateLimited` + `Retry-After`), requests a minimal API can't bind (`RequestErrorResponseExtensions`: `AddRequestErrorResponses` turns on `RouteHandlerOptions.ThrowOnBadRequest`, `UseRequestErrorResponses` adds `Internal/RequestErrorResponseMiddleware`, `ValidationFailed` keyed by the JSON path, `body` or `request`, and `499` for an abandoned request), `AddErrorCodeCatalog` +
   `MapErrorCodes` (published as `ErrorCodeInfo`s, `Internal/ErrorCodeInfos`: code, HTTP status,
   message, details JSON schema written with strict number handling; a strongly-typed ID, a struct
   whose only public instance property is `Value`, is described as that value, since the exporter

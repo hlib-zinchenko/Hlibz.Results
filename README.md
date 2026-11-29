@@ -22,7 +22,7 @@ and anything your middleware writes. MCP tools fail the same way, with guidance 
 | Package | What it gives you |
 |---|---|
 | `Hlibz.Results` | `Result`, `Result<T>`, `Result<T, TError>`, `Error` + `[Error]`, the ambient errors, `Map`/`Bind`, `ErrorCodeCatalog`, and the source generator and analyzer behind them. No dependencies. |
-| `Hlibz.Results.AspNetCore` | `ToHttpResult()` (minimal APIs), `ToActionResult()` (controllers), `ErrorResponse` with the error's `details`, each declared error documented per endpoint, the optional envelope, the auth gate's error body, `WriteErrorAsync`, `MapErrorCodes`. |
+| `Hlibz.Results.AspNetCore` | `ToHttpResult()` (minimal APIs), `ToActionResult()` (controllers), `ErrorResponse` with the error's `details`, each declared error documented per endpoint, the optional envelope, the auth gate's, rate limiter's and unbindable requests' error bodies, `WriteErrorAsync`, `MapErrorCodes`. |
 | `Hlibz.Results.FluentValidation` | `validationResult.ToValidationFailed()`. |
 | `Hlibz.Results.Mcp` | MCP tool errors: `ValueOrThrow()` in a tool, `WithToolErrors(...)` with guidance per error, `[ToolErrors<TErrorSet>]`, each tool's errors in its `_meta`. |
 
@@ -115,7 +115,7 @@ error set:
 | `Unauthorized` | `unauthorized` | `Unauthorized` (401) | the auth gate |
 | `Forbidden` | `forbidden` | `Forbidden` (403) | the auth gate, an authorization filter |
 | `ConcurrencyConflict` | `concurrency_conflict` | `Conflict` (409) | an optimistic concurrency check (EF Core's `DbUpdateConcurrencyException`, say) |
-| `RateLimited` | `rate_limited` | `TooManyRequests` (429) | a rate limiter's `OnRejected` |
+| `RateLimited` | `rate_limited` | `TooManyRequests` (429) | the rate limiter (`UseErrorResponses()`) |
 | `Unavailable` | `unavailable` | `Unavailable` (503) | a dependency that is down |
 
 They derive from `AmbientError`, a `closed` record: these are all of them, so the catalog lists
@@ -532,13 +532,32 @@ Works with the MCP C# SDK (ModelContextProtocol) 2.4.0 and later.
 
 ## Errors outside endpoints
 
-```csharp
-builder.Services.AddRateLimiter(limiter =>
-{
-    limiter.OnRejected = (context, ct) =>   // 429, rate_limited
-        new ValueTask(context.HttpContext.Response.WriteErrorAsync(Result.Failure(new RateLimited()), ct));
-});
+Two failures never reach an endpoint: a request the rate limiter turns away, and one a minimal
+API can't bind. Both get the same body as everything else:
 
+```csharp
+builder.Services.AddRateLimiter(limiter => limiter
+    .UseErrorResponses()                       // 429 rate_limited, with Retry-After
+    .AddFixedWindowLimiter("login", window => ...));
+builder.Services.AddRequestErrorResponses();   // minimal APIs throw on a bad request everywhere
+
+app.UseRequestErrorResponses();                // ...answered with 400 validation_failed
+app.UseRateLimiter();
+```
+
+- `UseErrorResponses()` answers every rejection with `RateLimited` and a `Retry-After` in whole
+  seconds when the limiter knows it. Pass a callback to log the rejection first.
+- `AddRequestErrorResponses()` + `UseRequestErrorResponses()` answer a body or value that can't be
+  bound with `ValidationFailed`: keyed by the JSON path that failed (`lines[0].unit_price`), or
+  `body` when the body is missing or unreadable, or `request` for a route or query value. ASP.NET
+  Core throws on a bad request only in Development and sends an empty `400` everywhere else, so
+  the first call turns that on (`RouteHandlerOptions.ThrowOnBadRequest`); the second refuses to
+  start without it. A request the client abandoned is recorded as `499`, with no body. Put the
+  middleware inside your request logging, so the log sees the final status.
+
+Anything else writes its error with `WriteErrorAsync`:
+
+```csharp
 await context.Response.WriteErrorAsync(Result.Failure(new Unavailable()), ct);   // 503, unavailable
 ```
 

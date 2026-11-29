@@ -58,6 +58,12 @@ Every failure has this body, the error's own data as `details` (`validationError
 }
 ```
 
+The same body goes out for failures no endpoint sends: the auth gate's `401`/`403`, the rate
+limiter's `429` (`limiter.UseErrorResponses()`, with `Retry-After`) and a request a minimal API
+can't bind (`AddRequestErrorResponses()` + `app.UseRequestErrorResponses()`: `400
+validation_failed` keyed by the JSON path, in every environment). See
+[Errors outside endpoints](https://github.com/hlib-zinchenko/Hlibz.Results#errors-outside-endpoints).
+
 Your code says *what* failed; the HTTP code is configuration (422 for `Invalid`, say).
 Validation error keys follow your JSON naming policy per path segment: `Items[0].UnitPrice` →
 `items[0].unit_price` under snake_case.

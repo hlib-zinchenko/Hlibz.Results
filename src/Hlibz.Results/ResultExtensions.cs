@@ -105,25 +105,28 @@ public static class ResultExtensions
     }
 
     /// <summary>
-    /// Runs the next step on the value of a successful result, with the same error set; a
-    /// failure is passed on unchanged.
+    /// Runs the next step on the value of a successful result; a failure is passed on unchanged.
+    /// The next step's error set may be larger: the build checks it lists every error of this
+    /// one (HRES005).
     /// </summary>
     /// <typeparam name="TSource">The type of the value.</typeparam>
     /// <typeparam name="TDestination">The type of the next step's value.</typeparam>
-    /// <typeparam name="TError">The error set.</typeparam>
+    /// <typeparam name="TError">This result's error set.</typeparam>
+    /// <typeparam name="TDestinationError">The next step's error set: this one, or one that lists all its errors.</typeparam>
     /// <param name="result">The result to continue from.</param>
     /// <param name="next">The next step, called only on success.</param>
     /// <returns>The next step's result, or the same failure.</returns>
-    public static Result<TDestination, TError> Bind<TSource, TDestination, TError>(
+    public static Result<TDestination, TDestinationError> Bind<TSource, TDestination, TError, TDestinationError>(
         this Result<TSource, TError> result,
-        Func<TSource, Result<TDestination, TError>> next)
+        Func<TSource, Result<TDestination, TDestinationError>> next)
         where TError : struct, IUnion
+        where TDestinationError : struct, IUnion
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(next);
         return result.IsSuccess
             ? next(result.Value)
-            : Result<TDestination, TError>.Failure(result.Error);
+            : Result<TDestination, TDestinationError>.Failure(result.Error);
     }
 
     /// <summary>
@@ -197,41 +200,47 @@ public static class ResultExtensions
     }
 
     /// <summary>
-    /// Runs an asynchronous next step on the value of a successful result, with the same error
-    /// set; a failure is passed on unchanged.
+    /// Runs an asynchronous next step on the value of a successful result; a failure is passed
+    /// on unchanged. The next step's error set may be larger: the build checks it lists every
+    /// error of this one (HRES005).
     /// </summary>
     /// <typeparam name="TSource">The type of the value.</typeparam>
     /// <typeparam name="TDestination">The type of the next step's value.</typeparam>
-    /// <typeparam name="TError">The error set.</typeparam>
+    /// <typeparam name="TError">This result's error set.</typeparam>
+    /// <typeparam name="TDestinationError">The next step's error set: this one, or one that lists all its errors.</typeparam>
     /// <param name="result">The result to continue from.</param>
     /// <param name="next">The next step, called only on success.</param>
     /// <returns>The next step's result, or the same failure.</returns>
-    public static Task<Result<TDestination, TError>> BindAsync<TSource, TDestination, TError>(
+    public static Task<Result<TDestination, TDestinationError>> BindAsync<TSource, TDestination, TError, TDestinationError>(
         this Result<TSource, TError> result,
-        Func<TSource, Task<Result<TDestination, TError>>> next)
+        Func<TSource, Task<Result<TDestination, TDestinationError>>> next)
         where TError : struct, IUnion
+        where TDestinationError : struct, IUnion
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(next);
         return result.IsSuccess
             ? next(result.Value)
-            : Task.FromResult(Result<TDestination, TError>.Failure(result.Error));
+            : Task.FromResult(Result<TDestination, TDestinationError>.Failure(result.Error));
     }
 
     /// <summary>
-    /// Runs the next step on the value of a successful result once the task completes, with the
-    /// same error set; a failure is passed on unchanged.
+    /// Runs the next step on the value of a successful result once the task completes; a
+    /// failure is passed on unchanged. The next step's error set may be larger: the build checks
+    /// it lists every error of this one (HRES005).
     /// </summary>
     /// <typeparam name="TSource">The type of the value.</typeparam>
     /// <typeparam name="TDestination">The type of the next step's value.</typeparam>
-    /// <typeparam name="TError">The error set.</typeparam>
+    /// <typeparam name="TError">This result's error set.</typeparam>
+    /// <typeparam name="TDestinationError">The next step's error set: this one, or one that lists all its errors.</typeparam>
     /// <param name="resultTask">The pending result to continue from.</param>
     /// <param name="next">The next step, called only on success.</param>
     /// <returns>The next step's result, or the same failure.</returns>
-    public static async Task<Result<TDestination, TError>> BindAsync<TSource, TDestination, TError>(
+    public static async Task<Result<TDestination, TDestinationError>> BindAsync<TSource, TDestination, TError, TDestinationError>(
         this Task<Result<TSource, TError>> resultTask,
-        Func<TSource, Result<TDestination, TError>> next)
+        Func<TSource, Result<TDestination, TDestinationError>> next)
         where TError : struct, IUnion
+        where TDestinationError : struct, IUnion
     {
         ArgumentNullException.ThrowIfNull(resultTask);
         Result<TSource, TError> result = await resultTask.ConfigureAwait(false);
@@ -240,18 +249,21 @@ public static class ResultExtensions
 
     /// <summary>
     /// Runs an asynchronous next step on the value of a successful result once the task
-    /// completes, with the same error set; a failure is passed on unchanged.
+    /// completes; a failure is passed on unchanged. The next step's error set may be larger: the
+    /// build checks it lists every error of this one (HRES005).
     /// </summary>
     /// <typeparam name="TSource">The type of the value.</typeparam>
     /// <typeparam name="TDestination">The type of the next step's value.</typeparam>
-    /// <typeparam name="TError">The error set.</typeparam>
+    /// <typeparam name="TError">This result's error set.</typeparam>
+    /// <typeparam name="TDestinationError">The next step's error set: this one, or one that lists all its errors.</typeparam>
     /// <param name="resultTask">The pending result to continue from.</param>
     /// <param name="next">The next step, called only on success.</param>
     /// <returns>The next step's result, or the same failure.</returns>
-    public static async Task<Result<TDestination, TError>> BindAsync<TSource, TDestination, TError>(
+    public static async Task<Result<TDestination, TDestinationError>> BindAsync<TSource, TDestination, TError, TDestinationError>(
         this Task<Result<TSource, TError>> resultTask,
-        Func<TSource, Task<Result<TDestination, TError>>> next)
+        Func<TSource, Task<Result<TDestination, TDestinationError>>> next)
         where TError : struct, IUnion
+        where TDestinationError : struct, IUnion
     {
         ArgumentNullException.ThrowIfNull(resultTask);
         Result<TSource, TError> result = await resultTask.ConfigureAwait(false);

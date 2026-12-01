@@ -11,7 +11,8 @@ namespace Hlibz.Results.Generators;
 /// Reports what would otherwise fail at runtime: an error type the generated manifest can't list
 /// (<c>HRES001</c>, <c>HRES002</c>, <c>HRES006</c>), two error types sharing a code
 /// (<c>HRES003</c>), a <c>Result&lt;T, TError&gt;</c> whose <c>TError</c> isn't an error set
-/// (<c>HRES004</c>) or an error returned where the set doesn't list it (<c>HRES005</c>).
+/// (<c>HRES004</c>) or an error returned where the set doesn't list it (<c>HRES005</c>), one
+/// passed on from a smaller error set included.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ErrorAnalyzer : DiagnosticAnalyzer
@@ -196,12 +197,19 @@ public sealed class ErrorAnalyzer : DiagnosticAnalyzer
     }
 
     /// <summary>
-    /// <c>Result&lt;T, TError&gt;.Success(...)</c> and <c>.Failure(...)</c>.
+    /// <c>Result&lt;T, TError&gt;.Success(...)</c> and <c>.Failure(...)</c>, and a
+    /// <c>Bind</c> whose next step has a larger error set.
     /// </summary>
     private static void AnalyzeInvocation(OperationAnalysisContext context, ErrorSymbols symbols)
     {
         IInvocationOperation invocation = (IInvocationOperation)context.Operation;
         IMethodSymbol method = invocation.TargetMethod;
+        if (SymbolEqualityComparer.Default.Equals(method.ContainingType, symbols.ResultExtensions))
+        {
+            AnalyzeExtension(context, symbols, method, invocation.Syntax.GetLocation());
+            return;
+        }
+
         if (!method.IsStatic
             || !symbols.IsResultWithErrors(method.ContainingType, out ITypeSymbol errorSet))
         {
@@ -213,6 +221,26 @@ public sealed class ErrorAnalyzer : DiagnosticAnalyzer
             && invocation.Arguments.Length == 1)
         {
             CheckError(context, symbols, invocation.Arguments[0].Value, errorSet, cases);
+        }
+    }
+
+    /// <summary>
+    /// A <c>ResultExtensions</c> method that passes a failure of one error set on as a result of
+    /// another (<c>Bind</c>, <c>BindAsync</c>): every error of the first must be in the second.
+    /// </summary>
+    private static void AnalyzeExtension(
+        OperationAnalysisContext context,
+        ErrorSymbols symbols,
+        IMethodSymbol method,
+        Location location)
+    {
+        if (method.Parameters.Length > 0
+            && symbols.IsResultWithErrorsOrTask(method.Parameters[0].Type, out ITypeSymbol source)
+            && symbols.IsResultWithErrorsOrTask(method.ReturnType, out ITypeSymbol destination)
+            && !SymbolEqualityComparer.Default.Equals(source, destination)
+            && CheckErrorSet(context, symbols, destination, location) is { } cases)
+        {
+            CheckErrorSetCases(context, symbols, source, destination, cases, location);
         }
     }
 
@@ -242,8 +270,10 @@ public sealed class ErrorAnalyzer : DiagnosticAnalyzer
 
     /// <summary>
     /// Reports <c>HRES005</c> when <paramref name="operand"/>'s type is a concrete error type that
-    /// is neither ambient nor (derived from) one of the set's. An expression typed <c>Error</c> or
-    /// another abstract error type can't be told apart here, and is checked when it runs.
+    /// is neither ambient nor (derived from) one of the set's, or when it is the
+    /// <c>Error</c> of a result with another error set (<c>return other.Error!;</c>) one of
+    /// whose errors isn't. Any other expression typed <c>Error</c> or another abstract error type
+    /// can't be told apart here, and is checked when it runs.
     /// </summary>
     private static void CheckError(
         OperationAnalysisContext context,
@@ -255,6 +285,14 @@ public sealed class ErrorAnalyzer : DiagnosticAnalyzer
         while (operand is IConversionOperation { IsImplicit: true, OperatorMethod: null } implicitConversion)
         {
             operand = implicitConversion.Operand;
+        }
+
+        if (operand is IPropertyReferenceOperation { Property.Name: "Error", Instance: { } instance } property
+            && SymbolEqualityComparer.Default.Equals(property.Property.ContainingType, symbols.Result)
+            && symbols.IsResultWithErrors(instance.Type, out ITypeSymbol source))
+        {
+            CheckErrorSetCases(context, symbols, source, errorSet, cases, operand.Syntax.GetLocation());
+            return;
         }
 
         if (operand.Type is not INamedTypeSymbol type
@@ -270,6 +308,35 @@ public sealed class ErrorAnalyzer : DiagnosticAnalyzer
             operand.Syntax.GetLocation(),
             type.ToDisplayString(),
             errorSet.ToDisplayString()));
+    }
+
+    /// <summary>
+    /// Reports <c>HRES005</c> for each error of <paramref name="source"/>, a smaller error set
+    /// passed on, that isn't (derived from) one of <paramref name="errorSet"/>'s. A source that
+    /// isn't an error set (a type parameter) is left alone: <c>HRES004</c> covers one where it's
+    /// used.
+    /// </summary>
+    private static void CheckErrorSetCases(
+        OperationAnalysisContext context,
+        ErrorSymbols symbols,
+        ITypeSymbol source,
+        ITypeSymbol errorSet,
+        IReadOnlyList<INamedTypeSymbol> cases,
+        Location location)
+    {
+        if (source is not INamedTypeSymbol named || symbols.ErrorSetCasesOf(named) is not { } passedOn)
+        {
+            return;
+        }
+
+        foreach (INamedTypeSymbol error in passedOn.Where(error => !cases.Any(@case => IsOrDerivesFrom(error, @case))))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(
+                NotInErrorSet,
+                location,
+                $"{error.ToDisplayString()} (from {named.ToDisplayString()})",
+                errorSet.ToDisplayString()));
+        }
     }
 
     private static bool IsOrDerivesFrom(ITypeSymbol type, ITypeSymbol baseType)

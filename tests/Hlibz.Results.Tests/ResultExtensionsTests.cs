@@ -65,6 +65,25 @@ public sealed class ResultExtensionsTests
     }
 
     [Fact]
+    public void Bind_WithLargerErrorSet_PassesTheFailureOnInIt()
+    {
+        Result<int, FindOrderError> found = new OrderNotFound();
+
+        Result<string, PayOrderError> result = found.Bind(value => Result<string, PayOrderError>.Success($"#{value}"));
+
+        Assert.IsType<OrderNotFound>(result.DeclaredError?.Value);
+    }
+
+    [Fact]
+    public async Task BindAsync_WithLargerErrorSet_RunsNextStepWithIt()
+    {
+        Result<string, PayOrderError> result = await Task.FromResult<Result<int, FindOrderError>>(4)
+            .BindAsync(value => Task.FromResult<Result<string, PayOrderError>>(new OrderClosed(Guid.Empty)));
+
+        Assert.IsType<OrderClosed>(result.DeclaredError?.Value);
+    }
+
+    [Fact]
     public void Bind_WithNonGenericFailure_PassesFailureOn()
     {
         Result<int> result = Result.Failure(new Forbidden()).Bind(() => Result<int>.Success(1));

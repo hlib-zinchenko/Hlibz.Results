@@ -174,15 +174,19 @@ string text = deleted.DeclaredError switch
 `Result<T, TError>` is a `Result<T>`, which is a `Result`, so anything taking a plain result
 takes it. `IsSuccess`/`IsFailure` tell the compiler whether `Value` or `Error` is set; `Map`,
 `MapAsync`, `Bind` and `BindAsync` chain steps, keeping the error set (`BindAsync` runs an
-asynchronous step, or continues a `Task` of a result). A `union` compiles to a struct without
+asynchronous step, or continues a `Task` of a result). `Bind`'s next step may have a larger
+set, one that lists every error of this one. A `union` compiles to a struct without
 equality members, which CA1815 flags under `AnalysisMode=All`; Hlibz.Results suppresses it on
 error sets (`HRESSPR1815`), which are never compared, and leaves it on every other struct.
 
 Nothing is scanned at runtime: Hlibz.Results' source generator lists each assembly's error types
 and error sets as it compiles, and the analyzer reports what would otherwise fail at runtime
 (see [Build errors](#build-errors)), such as returning `CityArchived` from an operation whose set
-doesn't list it. An error passed on as a plain `Error` can't be checked at build time, and throws
-`ArgumentException` if the set doesn't list it.
+doesn't list it. A smaller set's errors passed on into a larger one are checked too, each of
+them: `return found.Error;` from a `Result<City, GetCityError>`, or a `Bind` into a larger set.
+So a shared component (a validator, a data source) can declare its own set, and the operations
+that pass its failures on list it in theirs. Any other error typed plain `Error` can't be checked
+at build time, and throws `ArgumentException` if the set doesn't list it.
 
 ## Minimal APIs
 
@@ -621,7 +625,7 @@ at runtime:
 | `HRES002` | A non-abstract error type has no `[Error]` attribute of its own. |
 | `HRES003` | Two error types in the assembly share a code. |
 | `HRES004` | A `Result<T, TError>`'s `TError` isn't an error set: a non-generic `union` of error types, none of them ambient. |
-| `HRES005` | An error is returned (converted, or passed to `Failure`) where the result's error set doesn't list it. |
+| `HRES005` | An error is returned (converted, or passed to `Failure`) where the result's error set doesn't list it; or a smaller set's error passed on (its `Error`, or through `Bind`) isn't listed in the larger set. |
 | `HRES006` | An `[Error]` has a blank code or the `Success` status. |
 
 It also suppresses CA1815 ("override equals on value types") on error sets, as `HRESSPR1815`: a

@@ -16,13 +16,19 @@ internal sealed class ErrorSymbols
         INamedTypeSymbol ambientError,
         INamedTypeSymbol errorAttribute,
         INamedTypeSymbol? union,
-        INamedTypeSymbol? resultWithErrors)
+        INamedTypeSymbol? resultWithErrors,
+        INamedTypeSymbol? result,
+        INamedTypeSymbol? resultExtensions,
+        INamedTypeSymbol? task)
     {
         Error = error;
         AmbientError = ambientError;
         ErrorAttribute = errorAttribute;
         Union = union;
         ResultWithErrors = resultWithErrors;
+        Result = result;
+        ResultExtensions = resultExtensions;
+        Task = task;
     }
 
     /// <summary>Gets <c>Hlibz.Results.Error</c>.</summary>
@@ -40,6 +46,15 @@ internal sealed class ErrorSymbols
     /// <summary>Gets <c>Hlibz.Results.Result&lt;T, TError&gt;</c>.</summary>
     public INamedTypeSymbol? ResultWithErrors { get; }
 
+    /// <summary>Gets <c>Hlibz.Results.Result</c>.</summary>
+    public INamedTypeSymbol? Result { get; }
+
+    /// <summary>Gets <c>Hlibz.Results.ResultExtensions</c>.</summary>
+    public INamedTypeSymbol? ResultExtensions { get; }
+
+    /// <summary>Gets <c>System.Threading.Tasks.Task&lt;TResult&gt;</c>.</summary>
+    public INamedTypeSymbol? Task { get; }
+
     /// <summary>
     /// Finds the types in <paramref name="compilation"/>.
     /// </summary>
@@ -54,7 +69,10 @@ internal sealed class ErrorSymbols
                 ambient,
                 attribute,
                 compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.IUnion"),
-                compilation.GetTypeByMetadataName("Hlibz.Results.Result`2"))
+                compilation.GetTypeByMetadataName("Hlibz.Results.Result`2"),
+                compilation.GetTypeByMetadataName("Hlibz.Results.Result"),
+                compilation.GetTypeByMetadataName("Hlibz.Results.ResultExtensions"),
+                compilation.GetTypeByMetadataName("System.Threading.Tasks.Task`1"))
             : null;
 
     /// <summary>
@@ -202,6 +220,21 @@ internal sealed class ErrorSymbols
         errorSet = null!;
         return false;
     }
+
+    /// <summary>
+    /// Gets whether <paramref name="type"/> is <c>Result&lt;T, TError&gt;</c> or a
+    /// <c>Task</c> of one, and its error set type argument.
+    /// </summary>
+    /// <param name="type">A type.</param>
+    /// <param name="errorSet">Its <c>TError</c>.</param>
+    /// <returns><see langword="true"/> when it is.</returns>
+    public bool IsResultWithErrorsOrTask(ITypeSymbol? type, out ITypeSymbol errorSet) =>
+        IsResultWithErrors(
+            type is INamedTypeSymbol { TypeArguments.Length: 1 } task
+            && SymbolEqualityComparer.Default.Equals(task.OriginalDefinition, Task)
+                ? task.TypeArguments[0]
+                : type,
+            out errorSet);
 
     private static bool DerivesFrom(ITypeSymbol? type, INamedTypeSymbol baseType)
     {

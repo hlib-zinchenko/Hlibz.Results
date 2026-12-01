@@ -48,7 +48,8 @@ string text = service.Delete(id).DeclaredError switch   // exhaustive: no _ arm
   `Unauthorized`, `Forbidden`, `ConcurrencyConflict`, `RateLimited`, `Unavailable`), which the
   layers around an operation add.
   `Result<T>` and `Result` fail with any error.
-- `Map`, `MapAsync`, `Bind` and `BindAsync` chain steps, keeping the error set.
+- `Map`, `MapAsync`, `Bind` and `BindAsync` chain steps, keeping the error set or, for `Bind`,
+  passing a failure on into a larger one.
 - `ErrorCodeCatalog` lists every error type of the assemblies you give it
   (`ErrorCodeCatalog.ReferencedBy(typeof(Program).Assembly)`: the app's and every one it's built
   with), plus the ambient
@@ -57,7 +58,7 @@ string text = service.Delete(id).DeclaredError switch   // exhaustive: no _ arm
 A source generator lists each assembly's error types and error sets as it compiles, so nothing
 is scanned at runtime (the package is AOT-compatible), and an analyzer reports as build errors
 what would fail at runtime: an error without `[Error]`, two sharing a code, an error returned
-where the set doesn't list it.
+where the set doesn't list it (a smaller set's errors passed on into a larger one included).
 
 [Hlibz.Results.AspNetCore](https://www.nuget.org/packages/Hlibz.Results.AspNetCore) sends results
 as HTTP responses with one error body and documents each declared error per endpoint;

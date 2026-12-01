@@ -41,6 +41,21 @@ public sealed class ErrorManifestGeneratorTests
         }
         """;
 
+    private const string WideningSource = """
+        namespace App;
+
+        [Error("one_1", ResultStatus.Error, "One.")]
+        public sealed record One : Error;
+
+        [Error("two_1", ResultStatus.Error, "Two.")]
+        public sealed record Two : Error;
+
+        public union Narrow(One);
+
+        public union Wide(One, Two);
+
+        """;
+
     [Fact]
     public void Generate_WithErrorsAndSets_ListsDescribedErrorsAndUnionsOfErrors()
     {
@@ -298,6 +313,52 @@ public sealed class ErrorManifestGeneratorTests
 
         Assert.Equal("HRES005", diagnostic.Id);
         Assert.Equal("App.Two isn't one of App.OnlyOne's errors: add it to the union, or return one of its errors", Message(diagnostic));
+    }
+
+    [Fact]
+    public async Task Analyze_PassingOnASmallerSetsErrorsTheLargerListsAll_ReportsNothing()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await Compiler.AnalyzeAsync(WideningSource + """
+            public static class Use
+            {
+                public static Result<int, Wide> Early(Result<string, Narrow> found) =>
+                    found.IsFailure ? found.Error : found.Value.Length;
+
+                public static Result<int, Wide> Explicit(Result<string, Narrow> found) =>
+                    Result<int, Wide>.Failure(found.Error!);
+
+                public static Result<int, Wide> Bound(Result<string, Narrow> found) =>
+                    found.Bind(value => Result<int, Wide>.Success(value.Length));
+            }
+            """);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task Analyze_PassingOnASetsErrorsALargerOneLacks_ReportsHres005ForEach()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await Compiler.AnalyzeAsync(WideningSource + """
+            public union Other(Two);
+
+            public static class Use
+            {
+                public static Result<int, Other> Early(Result<string, Narrow> found) =>
+                    found.IsFailure ? found.Error : found.Value.Length;
+
+                public static System.Threading.Tasks.Task<Result<int, Other>> Bound(Result<string, Wide> found) =>
+                    System.Threading.Tasks.Task.FromResult(found)
+                        .BindAsync(value => Result<int, Other>.Success(value.Length));
+            }
+            """);
+
+        Assert.Equal(
+            [
+                "App.One (from App.Narrow) isn't one of App.Other's errors: add it to the union, or return one of its errors",
+                "App.One (from App.Wide) isn't one of App.Other's errors: add it to the union, or return one of its errors",
+            ],
+            diagnostics.Select(Message).Order(StringComparer.Ordinal));
+        Assert.All(diagnostics, diagnostic => Assert.Equal("HRES005", diagnostic.Id));
     }
 
     [Fact]

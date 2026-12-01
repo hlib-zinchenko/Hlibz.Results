@@ -167,6 +167,55 @@ public sealed class ToolErrorTests
     }
 
     [Fact]
+    public async Task ToolsList_WithAnErrorEveryToolCanFailWith_ListsItLastOnEachToolOnce()
+    {
+        await using McpTestServer server = await McpTestServer.StartAsync(mcp => mcp
+            .WithToolsFromAssembly(typeof(CityTools).Assembly)
+            .WithToolErrors(McpTestServer.Guidance)
+            .WithToolErrors(errors => errors
+                .Guide<Forbidden>("Tell the user they can't do this.")
+                .EveryToolCanFailWith<Forbidden>()
+                .EveryToolCanFailWith<CityClosed>()));
+
+        Assert.Equal(
+            ["city_not_found", "city_in_use", "validation_failed", "forbidden", "city_closed"],
+            await CodesOfAsync(server, "delete_city"));
+        Assert.Equal(["city_closed", "forbidden"], await CodesOfAsync(server, "close_city"));
+        Assert.Equal(["forbidden", "city_closed"], await CodesOfAsync(server, "ping"));
+    }
+
+    [Fact]
+    public async Task ToolsList_WithAnErrorSomeToolsCanFailWith_ListsItOnThoseOnly()
+    {
+        await using McpTestServer server = await McpTestServer.StartAsync(mcp => mcp
+            .WithToolsFromAssembly(typeof(CityTools).Assembly)
+            .WithToolErrors(McpTestServer.Guidance)
+            .WithToolErrors(errors => errors
+                .Guide<Forbidden>("Tell the user they can't do this.")
+                .EveryToolCanFailWith<Forbidden>(tool => tool.ProtocolTool.Name.EndsWith("_city", StringComparison.Ordinal))));
+
+        Assert.Equal(["city_closed", "forbidden"], await CodesOfAsync(server, "close_city"));
+        Assert.Null((await server.MetaOfAsync("ping"))?[ToolErrorOptions.MetaKey]);
+    }
+
+    [Fact]
+    public async Task Start_WithAnErrorEveryToolCanFailWithAndNoGuidance_Fails()
+    {
+        using IHost host = McpTestServer.Build(mcp => mcp
+            .WithToolsFromAssembly(typeof(CityTools).Assembly)
+            .WithToolErrors(McpTestServer.Guidance)
+            .WithToolErrors(errors => errors.EveryToolCanFailWith<Forbidden>()));
+
+        OptionsValidationException failure = await Assert.ThrowsAsync<OptionsValidationException>(
+            () => host.StartAsync(TestContext.Current.CancellationToken));
+
+        Assert.Contains(
+            "Tool 'ping' can fail with Forbidden (forbidden), which has no guidance",
+            failure.Message,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Start_WithASourceListingANonError_Fails()
     {
         using IHost host = McpTestServer.Build(mcp =>
@@ -191,6 +240,9 @@ public sealed class ToolErrorTests
         Assert.Equal("city_not_found: The city doesn't exist.", failure.Message);
         Assert.IsType<CityNotFound>(Assert.IsType<ToolErrorException>(failure).Error);
     }
+
+    private static async Task<IEnumerable<string?>> CodesOfAsync(McpTestServer server, string tool) =>
+        (await server.MetaOfAsync(tool))![ToolErrorOptions.MetaKey]!.AsArray().Select(error => (string?)error!["code"]);
 
     // Every city tool can also fail as closed; it lists one the tool declares too, listed once.
     private sealed class ClosedCities : IToolErrorSource

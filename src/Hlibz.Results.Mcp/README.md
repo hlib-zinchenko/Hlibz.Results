@@ -48,6 +48,8 @@ A failed call comes back as a tool error, its placeholders filled from the error
   its error doesn't have. Set `RequireGuidance = false` to send the message instead.
 - **Your own sources:** register an `IToolErrorSource` to work out a tool's errors some other
   way, such as from the use case it runs. Its errors follow the declared ones.
+  `EveryToolCanFailWith<TError>()` lists an error on every tool, or on those a predicate picks,
+  such as a filter's `Forbidden`.
 - **Your own filters** fail a call with `context.CreateToolError(error)`, the same tool error,
   wherever they're registered. One registered before `WithToolErrors` reads
   `context.GetToolError()` once `next` returns; `ToolErrorOptions.OnError` sees every tool error,

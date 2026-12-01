@@ -4,7 +4,8 @@ namespace Hlibz.Results.Mcp.Internal;
 
 /// <summary>
 /// Which errors each tool can return (its <see cref="ToolErrorsAttribute"/>s, then the
-/// <see cref="IToolErrorSource"/>s), written into its <c>_meta</c> and checked against the guidance.
+/// <see cref="IToolErrorSource"/>s, then <see cref="ToolErrorOptions.EveryToolCanFailWith"/>),
+/// written into its <c>_meta</c> and checked against the guidance.
 /// </summary>
 /// <param name="errorOptions">The guidance.</param>
 /// <param name="sources">The app's error sources.</param>
@@ -16,6 +17,7 @@ internal sealed class ToolErrorCatalog(IOptions<ToolErrorOptions> errorOptions, 
     [
         .. tool.Metadata.OfType<ToolErrorsAttribute>().SelectMany(declared => declared.ErrorTypes)
             .Concat(sources.SelectMany(source => source.ErrorsOf(tool)))
+            .Concat(errorOptions.Value.EveryToolErrorsOf(tool))
             .Distinct(),
     ];
 

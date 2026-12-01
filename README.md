@@ -515,7 +515,8 @@ A failed `delete_city`:
   `[ToolError<TError>]` (one error: an ambient one such as `ValidationFailed` or `Forbidden`, or
   one of a tool unwrapping a plain `Result<T>`), as many as it needs. An `IToolErrorSource`
   service works out more, such as the errors of the use case a tool runs; its errors follow the
-  declared ones, each listed once.
+  declared ones, each listed once. `errors.EveryToolCanFailWith<Forbidden>()` lists an error on
+  every tool (or those a predicate picks) last: one a filter raises, such as a permission gate's.
 - **`_meta`.** Each tool with errors lists them under `hlibz/errors` (`ToolErrorOptions.MetaKey`):
   `[{ "code", "description", "guidance" }]`, the description being the error's declared message.
   [Hlibz.McpDocs.AspNetCore](https://www.nuget.org/packages/Hlibz.McpDocs.AspNetCore) reads the
@@ -542,7 +543,9 @@ A failed `delete_city`:
           return result;
       }))
       .WithToolsFromAssembly()
-      .WithToolErrors(errors => errors.Guide<Forbidden>("..."));
+      .WithToolErrors(errors => errors
+          .Guide<Forbidden>("...")
+          .EveryToolCanFailWith<Forbidden>());
   ```
 - **JSON.** Details are written with `ToolErrorOptions.SerializerOptions`, by default the MCP
   SDK's (`McpJsonUtilities.DefaultOptions`, camelCase) like your tools' results; a

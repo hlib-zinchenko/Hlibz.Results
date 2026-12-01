@@ -109,7 +109,8 @@ Four NuGet packages released together from one tag (plus a build tool packed ins
   error; `Internal/ToolErrorGuidance` fills `{message}` with `Error.Message` unless a detail has
   that name). A
   tool's errors: its `ToolErrorsAttribute`s from `McpServerTool.Metadata` (`[ToolErrors<TErrorSet>]`
-  through `ErrorSetDescriptor`, `[ToolError<TError>]`), then each `IToolErrorSource`, distinct.
+  through `ErrorSetDescriptor`, `[ToolError<TError>]`), then each `IToolErrorSource`, then
+  `ToolErrorOptions.EveryToolCanFailWith` (optional per-tool predicate), distinct.
   Details (`Internal/ToolErrorDetails`) mirror `ResultResponses.DetailsOf` (only `HasDetails`,
   only when `TryGetTypeInfo` succeeds) with the SDK's JSON options by default; detail names skip
   properties without a getter (the base's `[JsonIgnore]`d ones are listed that way);

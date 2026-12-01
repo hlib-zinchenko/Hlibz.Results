@@ -23,6 +23,8 @@ public sealed class ToolErrorOptions
 
     private readonly Dictionary<Type, string> _guidance = [];
 
+    private readonly List<(Type Error, Func<McpServerTool, bool>? When)> _everyTool = [];
+
     /// <summary>Gets the guidance templates, by error type.</summary>
     public IReadOnlyDictionary<Type, string> Guidance => _guidance;
 
@@ -62,4 +64,28 @@ public sealed class ToolErrorOptions
         _guidance[typeof(TError)] = guidance;
         return this;
     }
+
+    /// <summary>
+    /// Lists <typeparamref name="TError"/> on every tool, or on those <paramref name="when"/>
+    /// picks: an error a call-tool filter fails calls with
+    /// (<see cref="ToolErrorContextExtensions.CreateToolError"/>), such as a permission gate's
+    /// <see cref="Forbidden"/>, which no tool declares. It follows the tool's declared errors and
+    /// its <see cref="IToolErrorSource"/>s' ones, listed once, and needs guidance like them.
+    /// </summary>
+    /// <typeparam name="TError">The error.</typeparam>
+    /// <param name="when">Picks the tools that can fail with it; every tool when
+    /// <see langword="null"/>.</param>
+    /// <returns>These options, for chaining.</returns>
+    public ToolErrorOptions EveryToolCanFailWith<TError>(Func<McpServerTool, bool>? when = null)
+        where TError : Error
+    {
+        _everyTool.Add((typeof(TError), when));
+        return this;
+    }
+
+    /// <summary>Gets the errors <see cref="EveryToolCanFailWith{TError}"/> lists on a tool.</summary>
+    /// <param name="tool">The tool.</param>
+    /// <returns>Its errors, in the order they were added.</returns>
+    internal IEnumerable<Type> EveryToolErrorsOf(McpServerTool tool) =>
+        _everyTool.Where(entry => entry.When?.Invoke(tool) ?? true).Select(static entry => entry.Error);
 }

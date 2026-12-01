@@ -173,7 +173,8 @@ string text = deleted.DeclaredError switch
 
 `Result<T, TError>` is a `Result<T>`, which is a `Result`, so anything taking a plain result
 takes it. `IsSuccess`/`IsFailure` tell the compiler whether `Value` or `Error` is set; `Map`,
-`MapAsync` and `Bind` chain steps, keeping the error set. A `union` compiles to a struct without
+`MapAsync`, `Bind` and `BindAsync` chain steps, keeping the error set (`BindAsync` runs an
+asynchronous step, or continues a `Task` of a result). A `union` compiles to a struct without
 equality members, which CA1815 flags under `AnalysisMode=All`; Hlibz.Results suppresses it on
 error sets (`HRESSPR1815`), which are never compared, and leaves it on every other struct.
 
@@ -507,8 +508,9 @@ A failed `delete_city`:
   `Result`) throws a `ToolErrorException`, which `WithToolErrors` turns into the error above.
   Without `WithToolErrors` it is still an `McpException`, sent as `"code: message"`.
 - **Guidance.** `{name}` placeholders are the error's details as they go out (`{cityId}`); a
-  `ValidationFailed`'s one detail is `{errors}`, written as `key: message; key: message`. An
-  error without guidance goes out with its message.
+  `ValidationFailed`'s one detail is `{errors}`, written as `key: message; key: message`.
+  `{message}` is the error's own message, as its `FormatMessage` words it (a detail of that name
+  wins). An error without guidance goes out with its message.
 - **Declaring a tool's errors.** `[ToolErrors<TErrorSet>]` (an error set) and
   `[ToolError<TError>]` (one error: an ambient one such as `ValidationFailed` or `Forbidden`, or
   one of a tool unwrapping a plain `Result<T>`), as many as it needs. An `IToolErrorSource`

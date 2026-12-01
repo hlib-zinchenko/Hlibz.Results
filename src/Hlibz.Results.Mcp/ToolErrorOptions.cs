@@ -9,7 +9,8 @@ namespace Hlibz.Results.Mcp;
 /// next, in terms of the server's tools, for the model. <c>{name}</c> placeholders are the error's
 /// details as they go out (<see cref="SerializerOptions"/>' names: <c>{todoListId}</c>); a
 /// <see cref="ValidationFailed"/>'s one detail is <c>{errors}</c>, written as
-/// <c>key: message; key: message</c>.
+/// <c>key: message; key: message</c>. <c>{message}</c> is the error's own
+/// <see cref="Error.Message"/>, as its <c>FormatMessage</c> words it (a detail of that name wins).
 /// </remarks>
 public sealed class ToolErrorOptions
 {
@@ -44,7 +45,7 @@ public sealed class ToolErrorOptions
     /// <summary>Sets the guidance for <typeparamref name="TError"/>, replacing any it had.</summary>
     /// <typeparam name="TError">The error.</typeparam>
     /// <param name="guidance">What a model should do about it, with the error's details as
-    /// <c>{name}</c> placeholders.</param>
+    /// <c>{name}</c> placeholders, and its message as <c>{message}</c>.</param>
     /// <returns>These options, for chaining.</returns>
     public ToolErrorOptions Guide<TError>(string guidance)
         where TError : Error

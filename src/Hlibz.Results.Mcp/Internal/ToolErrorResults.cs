@@ -9,7 +9,7 @@ internal static class ToolErrorResults
     {
         JsonObject? details = ToolErrorDetails.Of(error, options.SerializerOptions);
         string text = options.Guidance.TryGetValue(error.GetType(), out string? template)
-            ? ToolErrorGuidance.Fill(template, details)
+            ? ToolErrorGuidance.Fill(template, details, error.Message)
             : error.Message;
         JsonObject structured = new() { ["code"] = error.Code };
         if (details is not null)

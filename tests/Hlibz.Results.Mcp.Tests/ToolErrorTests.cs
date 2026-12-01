@@ -53,6 +53,21 @@ public sealed class ToolErrorTests
     }
 
     [Fact]
+    public async Task ToolCall_WithGuidanceNamingTheMessage_SaysTheErrorsOwnWording()
+    {
+        await using McpTestServer server = await McpTestServer.StartAsync(mcp => mcp
+            .WithToolsFromAssembly(typeof(CityTools).Assembly)
+            .WithToolErrors(McpTestServer.Guidance)
+            .WithToolErrors(errors => errors.Guide<CityInUse>("{message} Ask the user whether to move them first.")));
+
+        CallToolResult result = await server.CallAsync("delete_city", new() { ["cityId"] = CityId, ["outcome"] = "used" });
+
+        Assert.Equal(
+            "city_in_use: 3 users live in the city. Ask the user whether to move them first.",
+            Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+    }
+
+    [Fact]
     public async Task ToolCall_ThatFailsValidation_KeysTheMessagesByTheNamingPolicy()
     {
         await using McpTestServer server = await McpTestServer.StartAsync();
@@ -131,7 +146,7 @@ public sealed class ToolErrorTests
             () => host.StartAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(
-            "CityInUse's guidance names {users}, which isn't one of its details ({cityId}, {userCount}).",
+            "CityInUse's guidance names {users}, which isn't one of its details ({cityId}, {userCount}; {message} is its message).",
             Assert.Single(failure.Failures));
     }
 

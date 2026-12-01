@@ -16,7 +16,8 @@ Four NuGet packages released together from one tag (plus a build tool packed ins
   of error types, `where TError : struct, IUnion`; implicit conversions from the value and from
   `Error`, the latter wrapping the error in the union through the generated
   `ErrorSetDescriptor`; `DeclaredError` is the union, null on success or for an ambient error),
-  `Unit`, `ResultExtensions` (`Map`/`MapAsync`/`Bind`, set-keeping overloads), `ErrorCodeCatalog`
+  `Unit`, `ResultExtensions` (`Map`/`MapAsync`/`Bind`/`BindAsync`, set-keeping overloads;
+  `BindAsync` takes an asynchronous step or a `Task` of a result), `ErrorCodeCatalog`
   (the given assemblies' generated lists plus Hlibz.Results' own ambient errors; duplicates across
   assemblies throw; an assembly referencing Hlibz.Results without a list throws). A union
   conversion doesn't chain into a user-defined one (CS0029), hence the conversion from `Error`.
@@ -28,8 +29,8 @@ Four NuGet packages released together from one tag (plus a build tool packed ins
   with one public one-parameter constructor per case, so no newer API is needed; packed inside
   Hlibz.Results under `analyzers/dotnet/cs` with `buildTransitive/Hlibz.Results.targets`):
   `ErrorManifestGenerator` writes each assembly's `ErrorManifestAttribute` (an `ErrorDescriptor`
-  per described error type, an `ErrorSetDescriptor` per union of error types with a `switch` that
-  wraps an error in the union); `ErrorAnalyzer` reports `HRES001`-`HRES006` (all errors: what
+  per described error type, read with `ErrorDescriptor.For(Type)`/`For<TError>()`, an
+  `ErrorSetDescriptor` per union of error types with a `switch` that wraps an error in the union); `ErrorAnalyzer` reports `HRES001`-`HRES006` (all errors: what
   would fail at runtime); `ErrorSetSuppressor` suppresses CA1815 on error sets; `ErrorSymbols` holds the shared rules. The tests compile C# 15 in memory
   with Roslyn 5.12 (`VersionOverride`), the SDK's. CI's `.github/scripts/check-packed-generator.sh`
   builds an indirect consumer from the packed nupkg. Rules are tracked in
@@ -101,7 +102,9 @@ Four NuGet packages released together from one tag (plus a build tool packed ins
   `Internal/ToolErrorCatalog`, both an `IPostConfigureOptions<McpServerOptions>` (writes each
   tool's errors into `Tool.Meta["hlibz/errors"]`: `[{ code, description, guidance? }]`,
   `ToolErrorOptions.MetaKey`) and an `IValidateOptions<McpServerOptions>` with `ValidateOnStart`
-  (missing guidance, a placeholder that isn't a detail, a listed type that isn't an error). A
+  (missing guidance, a placeholder that isn't a detail or `{message}`, a listed type that isn't an
+  error; `Internal/ToolErrorGuidance` fills `{message}` with `Error.Message` unless a detail has
+  that name). A
   tool's errors: its `ToolErrorsAttribute`s from `McpServerTool.Metadata` (`[ToolErrors<TErrorSet>]`
   through `ErrorSetDescriptor`, `[ToolError<TError>]`), then each `IToolErrorSource`, distinct.
   Details (`Internal/ToolErrorDetails`) mirror `ResultResponses.DetailsOf` (only `HasDetails`,

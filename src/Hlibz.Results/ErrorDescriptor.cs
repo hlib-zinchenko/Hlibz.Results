@@ -84,6 +84,17 @@ public sealed class ErrorDescriptor
     }
 
     /// <summary>
+    /// Gets the description of <typeparamref name="TError"/>.
+    /// </summary>
+    /// <typeparam name="TError">A concrete <see cref="Error"/> type.</typeparam>
+    /// <returns>Its description.</returns>
+    /// <exception cref="InvalidOperationException">The generated list of its assembly doesn't
+    /// have it: it has no <see cref="ErrorAttribute"/> or the generator didn't run.</exception>
+    public static ErrorDescriptor For<TError>()
+        where TError : Error =>
+        For(typeof(TError));
+
+    /// <summary>
     /// The errors the source generator listed in <paramref name="assembly"/>; none when it has no
     /// list.
     /// </summary>

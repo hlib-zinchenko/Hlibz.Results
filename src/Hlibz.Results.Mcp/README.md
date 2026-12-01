@@ -28,7 +28,8 @@ builder.Services.AddMcpServer()
         .Guide<ValidationFailed>("Fix these arguments and call the tool again: {errors}"));
 ```
 
-A failed call comes back as a tool error, its placeholders filled from the error's data:
+A failed call comes back as a tool error, its placeholders filled from the error's data
+(`{message}` is the error's own message):
 
 ```json
 {

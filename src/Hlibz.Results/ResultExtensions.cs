@@ -68,6 +68,26 @@ public static class ResultExtensions
     }
 
     /// <summary>
+    /// Transforms the value of a successful result once the task completes, keeping its error
+    /// set; a failure is passed on unchanged.
+    /// </summary>
+    /// <typeparam name="TSource">The type of the value.</typeparam>
+    /// <typeparam name="TDestination">The type of the transformed value.</typeparam>
+    /// <typeparam name="TError">The error set.</typeparam>
+    /// <param name="resultTask">The pending result to transform.</param>
+    /// <param name="map">The transformation, called only on success.</param>
+    /// <returns>The transformed value, or the same failure.</returns>
+    public static async Task<Result<TDestination, TError>> MapAsync<TSource, TDestination, TError>(
+        this Task<Result<TSource, TError>> resultTask,
+        Func<TSource, TDestination> map)
+        where TError : struct, IUnion
+    {
+        ArgumentNullException.ThrowIfNull(resultTask);
+        Result<TSource, TError> result = await resultTask.ConfigureAwait(false);
+        return result.Map(map);
+    }
+
+    /// <summary>
     /// Runs the next step on the value of a successful result; a failure is passed on unchanged.
     /// </summary>
     /// <typeparam name="TSource">The type of the value.</typeparam>
@@ -120,5 +140,137 @@ public static class ResultExtensions
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(next);
         return result.IsSuccess ? next() : Result<TDestination>.Failure(result.Error);
+    }
+
+    /// <summary>
+    /// Runs an asynchronous next step on the value of a successful result; a failure is passed
+    /// on unchanged.
+    /// </summary>
+    /// <typeparam name="TSource">The type of the value.</typeparam>
+    /// <typeparam name="TDestination">The type of the next step's value.</typeparam>
+    /// <param name="result">The result to continue from.</param>
+    /// <param name="next">The next step, called only on success.</param>
+    /// <returns>The next step's result, or the same failure.</returns>
+    public static Task<Result<TDestination>> BindAsync<TSource, TDestination>(
+        this Result<TSource> result,
+        Func<TSource, Task<Result<TDestination>>> next)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(next);
+        return result.IsSuccess ? next(result.Value) : Task.FromResult(Result<TDestination>.Failure(result.Error));
+    }
+
+    /// <summary>
+    /// Runs the next step on the value of a successful result once the task completes; a failure
+    /// is passed on unchanged.
+    /// </summary>
+    /// <typeparam name="TSource">The type of the value.</typeparam>
+    /// <typeparam name="TDestination">The type of the next step's value.</typeparam>
+    /// <param name="resultTask">The pending result to continue from.</param>
+    /// <param name="next">The next step, called only on success.</param>
+    /// <returns>The next step's result, or the same failure.</returns>
+    public static async Task<Result<TDestination>> BindAsync<TSource, TDestination>(
+        this Task<Result<TSource>> resultTask,
+        Func<TSource, Result<TDestination>> next)
+    {
+        ArgumentNullException.ThrowIfNull(resultTask);
+        Result<TSource> result = await resultTask.ConfigureAwait(false);
+        return result.Bind(next);
+    }
+
+    /// <summary>
+    /// Runs an asynchronous next step on the value of a successful result once the task
+    /// completes; a failure is passed on unchanged.
+    /// </summary>
+    /// <typeparam name="TSource">The type of the value.</typeparam>
+    /// <typeparam name="TDestination">The type of the next step's value.</typeparam>
+    /// <param name="resultTask">The pending result to continue from.</param>
+    /// <param name="next">The next step, called only on success.</param>
+    /// <returns>The next step's result, or the same failure.</returns>
+    public static async Task<Result<TDestination>> BindAsync<TSource, TDestination>(
+        this Task<Result<TSource>> resultTask,
+        Func<TSource, Task<Result<TDestination>>> next)
+    {
+        ArgumentNullException.ThrowIfNull(resultTask);
+        Result<TSource> result = await resultTask.ConfigureAwait(false);
+        return await result.BindAsync(next).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Runs an asynchronous next step on the value of a successful result, with the same error
+    /// set; a failure is passed on unchanged.
+    /// </summary>
+    /// <typeparam name="TSource">The type of the value.</typeparam>
+    /// <typeparam name="TDestination">The type of the next step's value.</typeparam>
+    /// <typeparam name="TError">The error set.</typeparam>
+    /// <param name="result">The result to continue from.</param>
+    /// <param name="next">The next step, called only on success.</param>
+    /// <returns>The next step's result, or the same failure.</returns>
+    public static Task<Result<TDestination, TError>> BindAsync<TSource, TDestination, TError>(
+        this Result<TSource, TError> result,
+        Func<TSource, Task<Result<TDestination, TError>>> next)
+        where TError : struct, IUnion
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(next);
+        return result.IsSuccess
+            ? next(result.Value)
+            : Task.FromResult(Result<TDestination, TError>.Failure(result.Error));
+    }
+
+    /// <summary>
+    /// Runs the next step on the value of a successful result once the task completes, with the
+    /// same error set; a failure is passed on unchanged.
+    /// </summary>
+    /// <typeparam name="TSource">The type of the value.</typeparam>
+    /// <typeparam name="TDestination">The type of the next step's value.</typeparam>
+    /// <typeparam name="TError">The error set.</typeparam>
+    /// <param name="resultTask">The pending result to continue from.</param>
+    /// <param name="next">The next step, called only on success.</param>
+    /// <returns>The next step's result, or the same failure.</returns>
+    public static async Task<Result<TDestination, TError>> BindAsync<TSource, TDestination, TError>(
+        this Task<Result<TSource, TError>> resultTask,
+        Func<TSource, Result<TDestination, TError>> next)
+        where TError : struct, IUnion
+    {
+        ArgumentNullException.ThrowIfNull(resultTask);
+        Result<TSource, TError> result = await resultTask.ConfigureAwait(false);
+        return result.Bind(next);
+    }
+
+    /// <summary>
+    /// Runs an asynchronous next step on the value of a successful result once the task
+    /// completes, with the same error set; a failure is passed on unchanged.
+    /// </summary>
+    /// <typeparam name="TSource">The type of the value.</typeparam>
+    /// <typeparam name="TDestination">The type of the next step's value.</typeparam>
+    /// <typeparam name="TError">The error set.</typeparam>
+    /// <param name="resultTask">The pending result to continue from.</param>
+    /// <param name="next">The next step, called only on success.</param>
+    /// <returns>The next step's result, or the same failure.</returns>
+    public static async Task<Result<TDestination, TError>> BindAsync<TSource, TDestination, TError>(
+        this Task<Result<TSource, TError>> resultTask,
+        Func<TSource, Task<Result<TDestination, TError>>> next)
+        where TError : struct, IUnion
+    {
+        ArgumentNullException.ThrowIfNull(resultTask);
+        Result<TSource, TError> result = await resultTask.ConfigureAwait(false);
+        return await result.BindAsync(next).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Runs an asynchronous next step after a successful result; a failure is passed on unchanged.
+    /// </summary>
+    /// <typeparam name="TDestination">The type of the next step's value.</typeparam>
+    /// <param name="result">The result to continue from.</param>
+    /// <param name="next">The next step, called only on success.</param>
+    /// <returns>The next step's result, or the same failure.</returns>
+    public static Task<Result<TDestination>> BindAsync<TDestination>(
+        this Result result,
+        Func<Task<Result<TDestination>>> next)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(next);
+        return result.IsSuccess ? next() : Task.FromResult(Result<TDestination>.Failure(result.Error));
     }
 }

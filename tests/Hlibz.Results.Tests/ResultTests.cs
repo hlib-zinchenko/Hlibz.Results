@@ -96,10 +96,18 @@ public sealed class ResultTests
     }
 
     [Fact]
+    public void ErrorDescriptor_ForTypeArgument_IsTheDescriptionOfThatType()
+    {
+        Type errorType = typeof(OrderClosed);
+
+        Assert.Same(ErrorDescriptor.For(errorType), ErrorDescriptor.For<OrderClosed>());
+    }
+
+    [Fact]
     public void ErrorDescriptor_TellsErrorsWithDataApart()
     {
-        Assert.True(ErrorDescriptor.For(typeof(OrderClosed)).HasDetails);
-        Assert.False(ErrorDescriptor.For(typeof(OrderNotFound)).HasDetails);
+        Assert.True(ErrorDescriptor.For<OrderClosed>().HasDetails);
+        Assert.False(ErrorDescriptor.For<OrderNotFound>().HasDetails);
     }
 
     [Fact]

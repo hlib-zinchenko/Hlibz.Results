@@ -70,10 +70,12 @@ internal sealed class ToolErrorCatalog(IOptions<ToolErrorOptions> errorOptions, 
         {
             HashSet<string> details = [.. ToolErrorDetails.NamesOf(error, errors.SerializerOptions)];
             problems.AddRange(ToolErrorGuidance.PlaceholdersOf(template)
-                .Where(placeholder => !details.Contains(placeholder))
+                .Where(placeholder => placeholder != ToolErrorGuidance.MessagePlaceholder && !details.Contains(placeholder))
                 .Select(placeholder =>
                     $"{error.Name}'s guidance names {{{placeholder}}}, which isn't one of its details"
-                    + (details.Count == 0 ? " (it has none)." : $" ({string.Join(", ", details.Select(detail => $"{{{detail}}}"))}).")));
+                    + (details.Count == 0
+                        ? " (it has none; {message} is its message)."
+                        : $" ({string.Join(", ", details.Select(detail => $"{{{detail}}}"))}; {{message}} is its message).")));
         }
 
         return problems.Count == 0

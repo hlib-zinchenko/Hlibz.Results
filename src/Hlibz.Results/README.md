@@ -48,7 +48,7 @@ string text = service.Delete(id).DeclaredError switch   // exhaustive: no _ arm
   `Unauthorized`, `Forbidden`, `ConcurrencyConflict`, `RateLimited`, `Unavailable`), which the
   layers around an operation add.
   `Result<T>` and `Result` fail with any error.
-- `Map`, `MapAsync` and `Bind` chain steps, keeping the error set.
+- `Map`, `MapAsync`, `Bind` and `BindAsync` chain steps, keeping the error set.
 - `ErrorCodeCatalog` lists every error type of the assemblies you give it, plus the ambient
   ones, sorted by code.
 

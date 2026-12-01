@@ -1,6 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
-
 namespace Hlibz.Results.Mcp.Internal;
 
 /// <summary>Turns a tool's <see cref="ToolErrorException"/> into a failed tool result with guidance.</summary>
@@ -16,8 +13,7 @@ internal static class ToolErrorFilter
             }
             catch (ToolErrorException failure)
             {
-                ToolErrorOptions options = context.Services?.GetService<IOptions<ToolErrorOptions>>()?.Value ?? new();
-                return ToolErrorResults.Create(failure.Error, options);
+                return context.CreateToolError(failure.Error);
             }
         };
 }

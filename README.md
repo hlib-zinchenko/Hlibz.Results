@@ -524,6 +524,26 @@ A failed `delete_city`:
   problem) while a tool's error has no guidance, a guidance names a detail its error doesn't
   have, or a source lists a type that isn't an error. `RequireGuidance = false` allows errors
   without guidance.
+- **Your own filters.** A call-tool filter fails a call without throwing:
+  `return context.CreateToolError(new Forbidden());` is the tool error `WithToolErrors` would
+  send, wherever the filter is registered. Filters nest in registration order, the first one
+  outermost, so one registered before `WithToolErrors` reads `context.GetToolError()` after its
+  `next` returns: the typed error the call failed with, or `null`. `ToolErrorOptions.OnError`
+  runs for every call that ends in a tool error, whoever raised it, with the call, the error and
+  the result: the place to log them.
+
+  ```csharp
+  builder.Services.AddMcpServer()
+      .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, ct) =>
+      {
+          if (!Allowed(context)) return context.CreateToolError(new Forbidden());
+          CallToolResult result = await next(context, ct);
+          logger.LogInformation("{Tool}: {Code}", context.Params?.Name, context.GetToolError()?.Code ?? "ok");
+          return result;
+      }))
+      .WithToolsFromAssembly()
+      .WithToolErrors(errors => errors.Guide<Forbidden>("..."));
+  ```
 - **JSON.** Details are written with `ToolErrorOptions.SerializerOptions`, by default the MCP
   SDK's (`McpJsonUtilities.DefaultOptions`, camelCase) like your tools' results; a
   `ValidationFailed`'s keys are converted with its naming policy, segment by segment

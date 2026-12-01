@@ -48,6 +48,10 @@ A failed call comes back as a tool error, its placeholders filled from the error
   its error doesn't have. Set `RequireGuidance = false` to send the message instead.
 - **Your own sources:** register an `IToolErrorSource` to work out a tool's errors some other
   way, such as from the use case it runs. Its errors follow the declared ones.
+- **Your own filters** fail a call with `context.CreateToolError(error)`, the same tool error,
+  wherever they're registered. One registered before `WithToolErrors` reads
+  `context.GetToolError()` once `next` returns; `ToolErrorOptions.OnError` sees every tool error,
+  for logging.
 - **Details** are written with the MCP SDK's JSON options, in camelCase like your tools' results.
   A `ValidationFailed`'s keys are converted too: `items[0].unitPrice`.
 

@@ -42,6 +42,14 @@ public sealed class ToolErrorOptions
     /// </summary>
     public JsonSerializerOptions SerializerOptions { get; set; } = McpJsonUtilities.DefaultOptions;
 
+    /// <summary>
+    /// Gets or sets what runs each time a call ends in a tool error, with the call, the error and
+    /// the result sent: a tool's <see cref="ToolErrorException"/>, or a filter's
+    /// <see cref="ToolErrorContextExtensions.CreateToolError"/>, wherever that filter is
+    /// registered. For logging.
+    /// </summary>
+    public Action<RequestContext<CallToolRequestParams>, Error, CallToolResult>? OnError { get; set; }
+
     /// <summary>Sets the guidance for <typeparamref name="TError"/>, replacing any it had.</summary>
     /// <typeparam name="TError">The error.</typeparam>
     /// <param name="guidance">What a model should do about it, with the error's details as

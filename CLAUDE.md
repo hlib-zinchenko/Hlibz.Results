@@ -98,7 +98,10 @@ Four NuGet packages released together from one tag (plus a build tool packed ins
   `ToolErrorException : McpException`. `WithToolErrors(configure)` (`IMcpServerBuilder`, once
   however often it's called; each `configure` adds to `ToolErrorOptions`) adds
   `Internal/ToolErrorFilter` (a call-tool filter: `isError`, `"code: guidance"` text,
-  `structuredContent { code, details? }`, `Internal/ToolErrorResults`) and
+  `structuredContent { code, details? }`, through `ToolErrorContextExtensions.CreateToolError`,
+  which filters call too: it builds the result with `Internal/ToolErrorResults`, puts the error in
+  the call's `Items` for `GetToolError()` and runs `ToolErrorOptions.OnError`; call-tool filters
+  nest in registration order, the first outermost) and
   `Internal/ToolErrorCatalog`, both an `IPostConfigureOptions<McpServerOptions>` (writes each
   tool's errors into `Tool.Meta["hlibz/errors"]`: `[{ code, description, guidance? }]`,
   `ToolErrorOptions.MetaKey`) and an `IValidateOptions<McpServerOptions>` with `ValidateOnStart`

@@ -34,6 +34,34 @@ public sealed class ErrorCodeCatalog : IErrorCodeCatalog
     public IReadOnlyList<ErrorDescriptor> All => _all.Value;
 
     /// <summary>
+    /// Gets <paramref name="assembly"/> and every assembly it references, directly or not, that
+    /// can declare errors (it references Hlibz.Results), from the lists the source generator
+    /// writes: the app's assembly gives every project and package of errors it is built with,
+    /// so a new one isn't left out. Nothing is scanned, so it is trimming-safe.
+    /// </summary>
+    /// <param name="assembly">The app's assembly, usually <c>typeof(Program).Assembly</c>.</param>
+    /// <returns>The assemblies, <paramref name="assembly"/> first.</returns>
+    /// <example>
+    /// <code>
+    /// builder.Services.AddErrorCodeCatalog(ErrorCodeCatalog.ReferencedBy(typeof(Program).Assembly));
+    /// </code>
+    /// </example>
+    public static IReadOnlyList<Assembly> ReferencedBy(Assembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        List<Assembly> found = [assembly];
+        HashSet<Assembly> seen = [assembly];
+        for (int next = 0; next < found.Count; next++)
+        {
+            IEnumerable<Assembly> references =
+                found[next].GetCustomAttribute<ErrorManifestAttribute>()?.ReferencedAssemblies ?? [];
+            found.AddRange(references.Where(seen.Add));
+        }
+
+        return found;
+    }
+
+    /// <summary>
     /// Reads the assemblies now, so duplicate codes fail at startup rather than on first use.
     /// </summary>
     /// <exception cref="InvalidOperationException">Two error types share a code.</exception>

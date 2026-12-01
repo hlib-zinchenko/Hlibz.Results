@@ -49,7 +49,9 @@ string text = service.Delete(id).DeclaredError switch   // exhaustive: no _ arm
   layers around an operation add.
   `Result<T>` and `Result` fail with any error.
 - `Map`, `MapAsync`, `Bind` and `BindAsync` chain steps, keeping the error set.
-- `ErrorCodeCatalog` lists every error type of the assemblies you give it, plus the ambient
+- `ErrorCodeCatalog` lists every error type of the assemblies you give it
+  (`ErrorCodeCatalog.ReferencedBy(typeof(Program).Assembly)`: the app's and every one it's built
+  with), plus the ambient
   ones, sorted by code.
 
 A source generator lists each assembly's error types and error sets as it compiles, so nothing

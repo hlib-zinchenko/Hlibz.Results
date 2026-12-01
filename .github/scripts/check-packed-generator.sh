@@ -5,7 +5,8 @@
 #   Shared  a class library referencing only Hlibz.Results.FluentValidation,
 #   Api     a console app referencing only Shared,
 # each declaring one error code, then runs Api: each assembly must carry the generated list of
-# its codes, and an ErrorCodeCatalog of both must list both. The catalog throws for an assembly
+# its codes, and an ErrorCodeCatalog of the assemblies Api references (ReferencedBy, from the
+# generated lists, so Shared's must name it) must list both. The catalog throws for an assembly
 # the generator didn't run on, so a generator that is missing from the package, doesn't load or
 # doesn't reach an indirect consumer fails the check. Shared also turns CA1815 into an error and
 # declares an error set without suppressing it: the package's suppressor must, or Shared won't
@@ -98,7 +99,7 @@ using Hlibz.Results;
 using Shared;
 
 Assembly[] assemblies = [typeof(ApiDown).Assembly, typeof(OrderClosed).Assembly];
-ErrorCodeCatalog catalog = new(assemblies);
+ErrorCodeCatalog catalog = new(ErrorCodeCatalog.ReferencedBy(typeof(ApiDown).Assembly));
 catalog.Validate();
 int[] listed = [.. assemblies.Select(assembly => assembly.GetCustomAttribute<ErrorManifestAttribute>()?.Errors.Count ?? -1)];
 Result<int, CloseOrderError> closed = new OrderClosed(Guid.Empty);

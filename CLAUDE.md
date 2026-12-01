@@ -19,7 +19,11 @@ Four NuGet packages released together from one tag (plus a build tool packed ins
   `Unit`, `ResultExtensions` (`Map`/`MapAsync`/`Bind`/`BindAsync`, set-keeping overloads;
   `BindAsync` takes an asynchronous step or a `Task` of a result), `ErrorCodeCatalog`
   (the given assemblies' generated lists plus Hlibz.Results' own ambient errors; duplicates across
-  assemblies throw; an assembly referencing Hlibz.Results without a list throws). A union
+  assemblies throw; an assembly referencing Hlibz.Results without a list throws;
+  `ReferencedBy(assembly)` follows `ErrorManifestAttribute.ReferencedAssemblies`, which the
+  generator fills with each referenced assembly that has a manifest, Hlibz.Results aside, as
+  `typeof(<first non-generic type it can name>).Assembly` so trimming keeps it; virtual, empty for
+  older manifests). A union
   conversion doesn't chain into a user-defined one (CS0029), hence the conversion from `Error`.
   `Result.Accept`/`IResultVisitor` (internal, visible to AspNetCore) reach a `Result<T>`'s typed
   code without reflection, for Native AOT. No dependencies, no ASP.NET. The generator also runs on
@@ -58,7 +62,7 @@ Four NuGet packages released together from one tag (plus a build tool packed ins
   status and body type) for Hlibz.OpenApi.Results. `ProducesErrorSet<TErrorSet>()`
   (`RouteHandlerBuilder` only: C# can't infer one of two type arguments) does the same for any
   handler (an `IResult`, a wrapped result), body type from `UseEnvelope`; it checks the set where
-  it's called, and an endpoint can carry several `DeclaredErrorsMetadata`. `Result<Unit, …>` succeeds without a body. Catalogs: a default one (`AddErrorCodeCatalog(assemblies)`, plain
+  it's called, and an endpoint can carry several `DeclaredErrorsMetadata`. `Result<Unit, …>` succeeds without a body. Catalogs (none without assemblies: `ArgumentException`): a default one (`AddErrorCodeCatalog(assemblies)`, plain
   `IErrorCodeCatalog`) and any number of named ones (`AddErrorCodeCatalog(name, assemblies)`,
   keyed services, plus an `Internal/ErrorCodeCatalogName` service each since keyed ones can't be
   listed), so each app/audience publishes only its own assemblies' codes

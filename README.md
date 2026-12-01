@@ -188,7 +188,7 @@ doesn't list it. An error passed on as a plain `Error` can't be checked at build
 
 ```csharp
 builder.Services.AddResultErrorResponses();
-builder.Services.AddErrorCodeCatalog(typeof(CityNotFound).Assembly);
+builder.Services.AddErrorCodeCatalog(ErrorCodeCatalog.ReferencedBy(typeof(Program).Assembly));
 
 app.MapDelete("api/cities/{id:guid}", (Guid id, CityService cities) =>
     cities.Delete(id).ToHttpResult());
@@ -286,6 +286,11 @@ orders.MapPost("{id}/pay", (Guid id, OrderService s) => s.Pay(id));         // 2
 - Failures are unaffected, and every success code must be `2xx`.
 
 ### Error codes per app
+
+`ErrorCodeCatalog.ReferencedBy(typeof(Program).Assembly)` is the app's assembly and every one it
+is built with that can declare errors (it references Hlibz.Results), projects and packages alike,
+read from the lists the source generator writes, so a new project of errors is never left out. A
+call without assemblies throws rather than list only the ambient errors.
 
 Catalogs are built per assembly, so a customer app and an admin app can each publish only their
 own codes:

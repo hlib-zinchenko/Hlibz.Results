@@ -15,7 +15,7 @@ dotnet add package Hlibz.Results.AspNetCore
 
 ```csharp
 builder.Services.AddResultErrorResponses();
-builder.Services.AddErrorCodeCatalog(typeof(CityNotFound).Assembly);
+builder.Services.AddErrorCodeCatalog(ErrorCodeCatalog.ReferencedBy(typeof(Program).Assembly)); // every project of errors
 
 RouteGroupBuilder cities = app.MapGroup("api/cities").WithResultResponses();
 cities.MapDelete("{id:guid}", (Guid id, CityService service) => service.Delete(id));

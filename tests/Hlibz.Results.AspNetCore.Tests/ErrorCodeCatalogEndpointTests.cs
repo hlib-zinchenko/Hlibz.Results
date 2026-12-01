@@ -44,6 +44,27 @@ public sealed class ErrorCodeCatalogEndpointTests
     }
 
     [Fact]
+    public void AddErrorCodeCatalog_WithTheAssembliesTheAppReferences_ListsTheirErrors()
+    {
+        ServiceCollection services = new();
+        services.AddErrorCodeCatalog(ErrorCodeCatalog.ReferencedBy(typeof(TestErrors).Assembly));
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        Assert.Equal(
+            ["admin_1001", .. UserCodes],
+            provider.GetRequiredService<IErrorCodeCatalog>().All.Select(error => error.Code));
+        Assert.Equal(typeof(TestErrors).Assembly, ErrorCodeCatalog.ReferencedBy(typeof(TestErrors).Assembly)[0]);
+    }
+
+    [Fact]
+    public void AddErrorCodeCatalog_WithoutAssemblies_Throws()
+    {
+        ArgumentException failure = Assert.Throws<ArgumentException>(() => new ServiceCollection().AddErrorCodeCatalog());
+
+        Assert.Contains("ErrorCodeCatalog.ReferencedBy(typeof(Program).Assembly)", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task MapErrorCodes_ForAnErrorWithData_PublishesItsStatusAndDetailsSchema()
     {
         using HttpClient client = await TestApp.StartAsync(app => app.MapErrorCodes());

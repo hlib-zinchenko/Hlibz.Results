@@ -166,6 +166,36 @@ public sealed class ErrorManifestGeneratorTests
     }
 
     [Fact]
+    public void Generate_ReferencingAnAssemblyWithAManifest_NamesItThroughOneOfItsTypes()
+    {
+        (_, Compilation library) = Compiler.Generate(
+            """
+            namespace Library
+            {
+                internal static class Hidden { }
+
+                [Error("library_1", ResultStatus.Error, "Failed.")]
+                public sealed record LibraryError : Error;
+            }
+            """,
+            assemblyName: "Library");
+        (_, Compilation plain) = Compiler.Generate(
+            "namespace Plain { public static class Tools { } }",
+            referenceLibrary: false,
+            assemblyName: "Plain");
+
+        (string? manifest, Compilation app) = Compiler.Generate(
+            "namespace App { public static class Program { } }",
+            assemblyName: "App",
+            references: [library.ToMetadataReference(), plain.ToMetadataReference()]);
+
+        Assert.Contains("typeof(global::Library.LibraryError).Assembly", manifest, StringComparison.Ordinal);
+        Assert.DoesNotContain("global::Plain.", manifest, StringComparison.Ordinal);
+        Assert.DoesNotContain("typeof(global::Hlibz.Results.", manifest, StringComparison.Ordinal);
+        Assert.Empty(app.GetDiagnostics(TestContext.Current.CancellationToken).Where(d => d.Severity == DiagnosticSeverity.Error));
+    }
+
+    [Fact]
     public void Generate_WithoutLibraryReference_WritesNothing()
     {
         (string? manifest, _) = Compiler.Generate("namespace App; public static class Plain { }", referenceLibrary: false);

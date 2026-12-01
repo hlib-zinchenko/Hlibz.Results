@@ -7,7 +7,7 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton<CityService>();
 builder.Services.AddResultErrorResponses();
-builder.Services.AddErrorCodeCatalog(typeof(CityNotFound).Assembly);
+builder.Services.AddErrorCodeCatalog(ErrorCodeCatalog.ReferencedBy(typeof(Program).Assembly));
 
 WebApplication app = builder.Build();
 

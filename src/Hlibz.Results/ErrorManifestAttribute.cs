@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Reflection;
 
 namespace Hlibz.Results;
 
@@ -20,4 +21,10 @@ public abstract class ErrorManifestAttribute : Attribute
     /// Gets the assembly's error sets.
     /// </summary>
     public abstract IReadOnlyList<ErrorSetDescriptor> ErrorSets { get; }
+
+    /// <summary>
+    /// Gets the assemblies the assembly references that have a manifest too (Hlibz.Results'
+    /// own aside); none for a manifest an older generator wrote.
+    /// </summary>
+    public virtual IReadOnlyList<Assembly> ReferencedAssemblies => [];
 }

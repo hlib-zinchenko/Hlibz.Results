@@ -35,9 +35,14 @@ internal static class Compiler
     /// <param name="referenceLibrary">Whether to reference Hlibz.Results.</param>
     /// <returns>The compilation, nothing run on it yet.</returns>
     /// <param name="assemblyName">The assembly's name.</param>
-    public static CSharpCompilation Compile(string source, bool referenceLibrary = true, string assemblyName = "Generated.Errors-1")
+    /// <param name="references">More references, such as another compilation.</param>
+    public static CSharpCompilation Compile(
+        string source,
+        bool referenceLibrary = true,
+        string assemblyName = "Generated.Errors-1",
+        IEnumerable<MetadataReference>? references = null)
     {
-        MetadataReference[] references = referenceLibrary
+        MetadataReference[] platform = referenceLibrary
             ? AllReferences
             : AllReferences
                 .Where(reference => !reference.Display!.EndsWith(
@@ -47,7 +52,7 @@ internal static class Compiler
         return CSharpCompilation.Create(
             assemblyName,
             [CSharpSyntaxTree.ParseText(Usings + source, new CSharpParseOptions(LanguageVersion.Latest), path: "Source.cs")],
-            references,
+            [.. platform, .. references ?? []],
             new CSharpCompilationOptions(
                 OutputKind.DynamicallyLinkedLibrary,
                 nullableContextOptions: NullableContextOptions.Enable));
@@ -104,16 +109,18 @@ internal static class Compiler
     /// <param name="source">The source.</param>
     /// <param name="referenceLibrary">Whether to reference Hlibz.Results.</param>
     /// <param name="assemblyName">The assembly's name.</param>
+    /// <param name="references">More references, such as another compilation.</param>
     /// <returns>The generated manifest (or <see langword="null"/>) and the compilation with it.</returns>
     public static (string? Manifest, Compilation Output) Generate(
         string source,
         bool referenceLibrary = true,
-        string assemblyName = "Generated.Errors-1")
+        string assemblyName = "Generated.Errors-1",
+        IEnumerable<MetadataReference>? references = null)
     {
         GeneratorDriver driver = CSharpGeneratorDriver
             .Create(new ErrorManifestGenerator())
             .RunGeneratorsAndUpdateCompilation(
-                Compile(source, referenceLibrary, assemblyName),
+                Compile(source, referenceLibrary, assemblyName, references),
                 out Compilation output,
                 out ImmutableArray<Diagnostic> diagnostics);
         Assert.Empty(diagnostics);

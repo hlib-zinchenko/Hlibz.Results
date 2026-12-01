@@ -54,9 +54,11 @@ public static class ResultServiceCollectionExtensions
     /// <see cref="ErrorCodeEndpointRouteBuilderExtensions.MapErrorCodes"/>.
     /// </summary>
     /// <param name="services">The service collection.</param>
-    /// <param name="assemblies">The assemblies declaring the error codes.</param>
+    /// <param name="assemblies">The assemblies declaring the error codes; every one the app is built
+    /// with: <see cref="ErrorCodeCatalog.ReferencedBy"/>.</param>
     /// <returns>The same <paramref name="services"/>, for chaining.</returns>
     /// <exception cref="InvalidOperationException">Two error codes share a code.</exception>
+    /// <exception cref="ArgumentException">No assemblies are given.</exception>
     public static IServiceCollection AddErrorCodeCatalog(
         this IServiceCollection services,
         params IEnumerable<Assembly> assemblies)
@@ -75,9 +77,11 @@ public static class ResultServiceCollectionExtensions
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <param name="name">The catalog's name, its service key.</param>
-    /// <param name="assemblies">The assemblies declaring the error codes.</param>
+    /// <param name="assemblies">The assemblies declaring the error codes; every one the app is built
+    /// with: <see cref="ErrorCodeCatalog.ReferencedBy"/>.</param>
     /// <returns>The same <paramref name="services"/>, for chaining.</returns>
     /// <exception cref="InvalidOperationException">Two error codes in the catalog share a code.</exception>
+    /// <exception cref="ArgumentException">No assemblies are given.</exception>
     public static IServiceCollection AddErrorCodeCatalog(
         this IServiceCollection services,
         string name,
@@ -95,7 +99,17 @@ public static class ResultServiceCollectionExtensions
 
     private static ErrorCodeCatalog CreateValidated(IEnumerable<Assembly> assemblies)
     {
-        ErrorCodeCatalog catalog = new(assemblies);
+        ArgumentNullException.ThrowIfNull(assemblies);
+        Assembly[] declaring = [.. assemblies];
+        if (declaring.Length == 0)
+        {
+            throw new ArgumentException(
+                "Pass the assemblies declaring the error codes, or ErrorCodeCatalog.ReferencedBy(typeof(Program).Assembly) "
+                + "for every one the app is built with; without any, the catalog lists only the ambient errors.",
+                nameof(assemblies));
+        }
+
+        ErrorCodeCatalog catalog = new(declaring);
         catalog.Validate();
         return catalog;
     }

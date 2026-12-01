@@ -12,7 +12,9 @@ namespace Hlibz.Results.Generators;
 /// types) of the assembly being compiled in a generated <c>ErrorManifestAttribute</c> applied to
 /// the assembly, which <c>ErrorDescriptor</c>, <c>ErrorSetDescriptor</c> and
 /// <c>ErrorCodeCatalog</c> read instead of scanning types at runtime. A type it can't list is
-/// left out; <see cref="ErrorAnalyzer"/> reports it.
+/// left out; <see cref="ErrorAnalyzer"/> reports it. The manifest also names the referenced
+/// assemblies that have one (<c>ErrorCodeCatalog.ReferencedBy</c>), through a type of each that
+/// the generated code can name, which keeps them when trimming.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class ErrorManifestGenerator : IIncrementalGenerator
@@ -41,9 +43,74 @@ public sealed class ErrorManifestGenerator : IIncrementalGenerator
         IncrementalValueProvider<string?> manifestClassName = context.CompilationProvider
             .Select(static (compilation, _) => ClassNameFor(compilation));
 
+        // One string, so an edit that changes no reference doesn't emit again.
+        IncrementalValueProvider<string> references = context.CompilationProvider
+            .Select(static (compilation, cancellationToken) => ReferencesOf(compilation, cancellationToken));
+
         context.RegisterSourceOutput(
-            entries.Collect().Combine(manifestClassName),
-            static (sourceContext, input) => Emit(sourceContext, input.Left, input.Right));
+            entries.Collect().Combine(manifestClassName).Combine(references),
+            static (sourceContext, input) => Emit(sourceContext, input.Left.Left, input.Left.Right, input.Right));
+    }
+
+    /// <summary>
+    /// The referenced assemblies with a manifest (Hlibz.Results' own aside), each as a
+    /// <c>typeof(...).Assembly</c> expression, one per line, sorted.
+    /// </summary>
+    private static string ReferencesOf(Compilation compilation, CancellationToken cancellationToken)
+    {
+        if (compilation.GetTypeByMetadataName(ErrorSymbols.ManifestAttributeName) is not { } manifest)
+        {
+            return string.Empty;
+        }
+
+        List<string> references = [];
+        foreach (IAssemblySymbol assembly in compilation.SourceModule.ReferencedAssemblySymbols)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!SymbolEqualityComparer.Default.Equals(assembly, manifest.ContainingAssembly)
+                && assembly.GetAttributes().Any(attribute => DerivesFrom(attribute.AttributeClass, manifest))
+                && Nameable(assembly.GlobalNamespace, compilation) is { } type)
+            {
+                references.Add($"typeof({Name(type)}).Assembly");
+            }
+        }
+
+        return string.Join("\n", references.OrderBy(reference => reference, StringComparer.Ordinal));
+    }
+
+    private static bool DerivesFrom(INamedTypeSymbol? type, INamedTypeSymbol baseType)
+    {
+        for (INamedTypeSymbol? current = type; current is not null; current = current.BaseType)
+        {
+            if (SymbolEqualityComparer.Default.Equals(current, baseType))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The first non-generic top-level type of the namespace (or one inside it) the generated code can name.
+    private static INamedTypeSymbol? Nameable(INamespaceSymbol @namespace, Compilation compilation)
+    {
+        foreach (INamedTypeSymbol type in @namespace.GetTypeMembers())
+        {
+            if (!type.IsGenericType && !type.IsImplicitlyDeclared && ErrorSymbols.CanName(type, compilation))
+            {
+                return type;
+            }
+        }
+
+        foreach (INamespaceSymbol inner in @namespace.GetNamespaceMembers())
+        {
+            if (Nameable(inner, compilation) is { } type)
+            {
+                return type;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -132,7 +199,8 @@ public sealed class ErrorManifestGenerator : IIncrementalGenerator
     private static void Emit(
         SourceProductionContext context,
         ImmutableArray<string> entries,
-        string? className)
+        string? className,
+        string references)
     {
         if (className is null)
         {
@@ -149,6 +217,9 @@ public sealed class ErrorManifestGenerator : IIncrementalGenerator
             ",\n",
             distinct.Where(entry => entry.StartsWith(ErrorSetPrefix, StringComparison.Ordinal))
                 .Select(entry => "            " + entry.Substring(ErrorSetPrefix.Length)));
+        string referenced = string.Join(
+            ",\n",
+            references.Split(['\n'], StringSplitOptions.RemoveEmptyEntries).Select(entry => "            " + entry));
 
         context.AddSource(
             "ErrorManifest.g.cs",
@@ -179,11 +250,19 @@ public sealed class ErrorManifestGenerator : IIncrementalGenerator
             {{sets}}
                     };
 
+                    private static readonly global::System.Reflection.Assembly[] AllReferencedAssemblies =
+                    {
+            {{referenced}}
+                    };
+
                     /// <inheritdoc/>
                     public override global::System.Collections.Generic.IReadOnlyList<global::Hlibz.Results.ErrorDescriptor> Errors => AllErrors;
 
                     /// <inheritdoc/>
                     public override global::System.Collections.Generic.IReadOnlyList<global::Hlibz.Results.ErrorSetDescriptor> ErrorSets => AllErrorSets;
+
+                    /// <inheritdoc/>
+                    public override global::System.Collections.Generic.IReadOnlyList<global::System.Reflection.Assembly> ReferencedAssemblies => AllReferencedAssemblies;
                 }
             }
 

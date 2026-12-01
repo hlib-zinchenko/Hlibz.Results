@@ -12,7 +12,8 @@ namespace Hlibz.Results.Generators;
 /// (<c>HRES001</c>, <c>HRES002</c>, <c>HRES006</c>), two error types sharing a code
 /// (<c>HRES003</c>), a <c>Result&lt;T, TError&gt;</c> whose <c>TError</c> isn't an error set
 /// (<c>HRES004</c>) or an error returned where the set doesn't list it (<c>HRES005</c>), one
-/// passed on from a smaller error set included.
+/// passed on from a smaller error set included, and MCP guidance naming a detail its error
+/// doesn't have (<c>HRES007</c>).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ErrorAnalyzer : DiagnosticAnalyzer
@@ -84,9 +85,26 @@ public sealed class ErrorAnalyzer : DiagnosticAnalyzer
         isEnabledByDefault: true,
         helpLinkUri: HelpLink);
 
+    /// <summary>HRES007: MCP guidance names a detail its error doesn't have.</summary>
+    internal static readonly DiagnosticDescriptor UnknownPlaceholder = new(
+        "HRES007",
+        "Guidance names a detail its error doesn't have",
+        "{0}'s guidance names {1}, which isn't one of its details ({2})",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLink);
+
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-        ImmutableArray.Create(Unreachable, Undescribed, DuplicateCode, NotAnErrorSet, NotInErrorSet, InvalidAttribute);
+        ImmutableArray.Create(
+            Unreachable,
+            Undescribed,
+            DuplicateCode,
+            NotAnErrorSet,
+            NotInErrorSet,
+            InvalidAttribute,
+            UnknownPlaceholder);
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -204,6 +222,12 @@ public sealed class ErrorAnalyzer : DiagnosticAnalyzer
     {
         IInvocationOperation invocation = (IInvocationOperation)context.Operation;
         IMethodSymbol method = invocation.TargetMethod;
+        if (GuidancePlaceholders.IsGuide(method, symbols))
+        {
+            GuidancePlaceholders.Analyze(context, symbols, invocation);
+            return;
+        }
+
         if (SymbolEqualityComparer.Default.Equals(method.ContainingType, symbols.ResultExtensions))
         {
             AnalyzeExtension(context, symbols, method, invocation.Syntax.GetLocation());

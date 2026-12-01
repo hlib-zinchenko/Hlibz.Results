@@ -519,7 +519,8 @@ A failed `delete_city`:
 - **Guidance.** `{name}` placeholders are the error's details as they go out (`{cityId}`); a
   `ValidationFailed`'s one detail is `{errors}`, written as `key: message; key: message`.
   `{message}` is the error's own message, as its `FormatMessage` words it (a detail of that name
-  wins). An error without guidance goes out with its message.
+  wins). An error without guidance goes out with its message. A constant template naming
+  anything else fails the build ([`HRES007`](#build-errors)), and the server's start either way.
 - **Declaring a tool's errors.** `[ToolErrors<TErrorSet>]` (an error set) and
   `[ToolError<TError>]` (one error: an ambient one such as `ValidationFailed` or `Forbidden`, or
   one of a tool unwrapping a plain `Result<T>`), as many as it needs. An `IToolErrorSource`
@@ -627,6 +628,7 @@ at runtime:
 | `HRES004` | A `Result<T, TError>`'s `TError` isn't an error set: a non-generic `union` of error types, none of them ambient. |
 | `HRES005` | An error is returned (converted, or passed to `Failure`) where the result's error set doesn't list it; or a smaller set's error passed on (its `Error`, or through `Bind`) isn't listed in the larger set. |
 | `HRES006` | An `[Error]` has a blank code or the `Success` status. |
+| `HRES007` | An MCP `Guide<TError>(...)` names a `{placeholder}` that isn't one of the error's details or `{message}`: a typo, or a property renamed or removed. Names match ignoring case, `_` and `-` (the JSON naming policy is set at runtime, where the server's startup check is exact); guidance built at runtime is left to that check. |
 
 It also suppresses CA1815 ("override equals on value types") on error sets, as `HRESSPR1815`: a
 union has no equality members of its own, and an error set is never compared. Any other struct

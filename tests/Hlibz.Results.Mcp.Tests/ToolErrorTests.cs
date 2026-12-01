@@ -137,10 +137,13 @@ public sealed class ToolErrorTests
     [Fact]
     public async Task Start_WithGuidanceNamingADetailTheErrorLacks_Fails()
     {
+        // HRES007 fails the build on this; the test is of the startup check behind it.
+#pragma warning disable HRES007
         using IHost host = McpTestServer.Build(mcp => mcp
             .WithToolsFromAssembly(typeof(CityTools).Assembly)
             .WithToolErrors(McpTestServer.Guidance)
             .WithToolErrors(errors => errors.Guide<CityInUse>("{users} users live in city {cityId}.")));
+#pragma warning restore HRES007
 
         OptionsValidationException failure = await Assert.ThrowsAsync<OptionsValidationException>(
             () => host.StartAsync(TestContext.Current.CancellationToken));

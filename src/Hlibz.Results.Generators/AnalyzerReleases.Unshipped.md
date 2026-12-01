@@ -11,3 +11,4 @@ HRES003 | Hlibz.Results | Error | Error code is used twice
 HRES004 | Hlibz.Results | Error | Error set isn't a union of error types
 HRES005 | Hlibz.Results | Error | Error isn't in the result's error set
 HRES006 | Hlibz.Results | Error | Error attribute is invalid
+HRES007 | Hlibz.Results | Error | Guidance names a detail its error doesn't have

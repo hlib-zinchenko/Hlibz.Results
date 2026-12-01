@@ -19,7 +19,12 @@ internal sealed class ErrorSymbols
         INamedTypeSymbol? resultWithErrors,
         INamedTypeSymbol? result,
         INamedTypeSymbol? resultExtensions,
-        INamedTypeSymbol? task)
+        INamedTypeSymbol? task,
+        INamedTypeSymbol? validationFailed,
+        INamedTypeSymbol? toolErrorOptions,
+        INamedTypeSymbol? jsonIgnore,
+        INamedTypeSymbol? jsonPropertyName,
+        INamedTypeSymbol? jsonInclude)
     {
         Error = error;
         AmbientError = ambientError;
@@ -29,6 +34,11 @@ internal sealed class ErrorSymbols
         Result = result;
         ResultExtensions = resultExtensions;
         Task = task;
+        ValidationFailed = validationFailed;
+        ToolErrorOptions = toolErrorOptions;
+        JsonIgnore = jsonIgnore;
+        JsonPropertyName = jsonPropertyName;
+        JsonInclude = jsonInclude;
     }
 
     /// <summary>Gets <c>Hlibz.Results.Error</c>.</summary>
@@ -55,6 +65,21 @@ internal sealed class ErrorSymbols
     /// <summary>Gets <c>System.Threading.Tasks.Task&lt;TResult&gt;</c>.</summary>
     public INamedTypeSymbol? Task { get; }
 
+    /// <summary>Gets <c>Hlibz.Results.ValidationFailed</c>.</summary>
+    public INamedTypeSymbol? ValidationFailed { get; }
+
+    /// <summary>Gets <c>Hlibz.Results.Mcp.ToolErrorOptions</c>, if Hlibz.Results.Mcp is referenced.</summary>
+    public INamedTypeSymbol? ToolErrorOptions { get; }
+
+    /// <summary>Gets <c>System.Text.Json.Serialization.JsonIgnoreAttribute</c>.</summary>
+    public INamedTypeSymbol? JsonIgnore { get; }
+
+    /// <summary>Gets <c>System.Text.Json.Serialization.JsonPropertyNameAttribute</c>.</summary>
+    public INamedTypeSymbol? JsonPropertyName { get; }
+
+    /// <summary>Gets <c>System.Text.Json.Serialization.JsonIncludeAttribute</c>.</summary>
+    public INamedTypeSymbol? JsonInclude { get; }
+
     /// <summary>
     /// Finds the types in <paramref name="compilation"/>.
     /// </summary>
@@ -72,7 +97,12 @@ internal sealed class ErrorSymbols
                 compilation.GetTypeByMetadataName("Hlibz.Results.Result`2"),
                 compilation.GetTypeByMetadataName("Hlibz.Results.Result"),
                 compilation.GetTypeByMetadataName("Hlibz.Results.ResultExtensions"),
-                compilation.GetTypeByMetadataName("System.Threading.Tasks.Task`1"))
+                compilation.GetTypeByMetadataName("System.Threading.Tasks.Task`1"),
+                compilation.GetTypeByMetadataName("Hlibz.Results.ValidationFailed"),
+                compilation.GetTypeByMetadataName("Hlibz.Results.Mcp.ToolErrorOptions"),
+                compilation.GetTypeByMetadataName("System.Text.Json.Serialization.JsonIgnoreAttribute"),
+                compilation.GetTypeByMetadataName("System.Text.Json.Serialization.JsonPropertyNameAttribute"),
+                compilation.GetTypeByMetadataName("System.Text.Json.Serialization.JsonIncludeAttribute"))
             : null;
 
     /// <summary>

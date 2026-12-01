@@ -29,7 +29,9 @@ builder.Services.AddMcpServer()
 ```
 
 A failed call comes back as a tool error, its placeholders filled from the error's data
-(`{message}` is the error's own message):
+(`{message}` is the error's own message). A placeholder the error doesn't have, misspelled or
+left behind when a property was renamed, fails the build (`HRES007`, from Hlibz.Results'
+analyzer) and the server's start:
 
 ```json
 {

@@ -132,6 +132,20 @@ internal static class Compiler
     }
 
     /// <summary>
+    /// Emits <paramref name="output"/> as a reference to a built assembly, as a project
+    /// reference is, failing on any compile error.
+    /// </summary>
+    /// <param name="output">The compilation.</param>
+    /// <returns>The reference.</returns>
+    public static MetadataReference Built(Compilation output)
+    {
+        using MemoryStream stream = new();
+        Microsoft.CodeAnalysis.Emit.EmitResult result = output.Emit(stream);
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Where(IsError)));
+        return MetadataReference.CreateFromImage(stream.ToArray());
+    }
+
+    /// <summary>
     /// Emits <paramref name="output"/> and loads it into a context of its own, failing on any
     /// compile error.
     /// </summary>

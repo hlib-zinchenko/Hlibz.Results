@@ -211,6 +211,33 @@ public sealed class ErrorManifestGeneratorTests
     }
 
     [Fact]
+    public void Generate_ReferencingABuiltAssemblyThatSharesItsInternals_NamesNoCompilerType()
+    {
+        // A built assembly lists <Module> first, internal like the other compiler-made types:
+        // a project its internals are visible to can reach it but not name it.
+        (_, Compilation library) = Compiler.Generate(
+            """
+            [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("App")]
+
+            namespace Library
+            {
+                [Error("library_1", ResultStatus.Error, "Failed.")]
+                public sealed record LibraryError : Error;
+            }
+            """,
+            assemblyName: "Library");
+
+        (string? manifest, Compilation app) = Compiler.Generate(
+            "namespace App { public static class Program { } }",
+            assemblyName: "App",
+            references: [Compiler.Built(library)]);
+
+        Assert.Contains("typeof(global::Hlibz.Results.Generated.ErrorManifest_Library).Assembly", manifest, StringComparison.Ordinal);
+        Assert.DoesNotContain("<Module>", manifest, StringComparison.Ordinal);
+        Assert.Empty(app.GetDiagnostics(TestContext.Current.CancellationToken).Where(d => d.Severity == DiagnosticSeverity.Error));
+    }
+
+    [Fact]
     public void Generate_WithoutLibraryReference_WritesNothing()
     {
         (string? manifest, _) = Compiler.Generate("namespace App; public static class Plain { }", referenceLibrary: false);

@@ -91,15 +91,16 @@ public sealed class ErrorManifestGenerator : IIncrementalGenerator
         return false;
     }
 
-    // The first non-generic top-level type of the namespace (or one inside it) the generated code can name.
+    // The first non-generic top-level type of the namespace (or one inside it) the generated code can name:
+    // not one the compiler made (<Module>, <PrivateImplementationDetails>), which a built assembly lists and
+    // a project its internals are visible to can reach.
     private static INamedTypeSymbol? Nameable(INamespaceSymbol @namespace, Compilation compilation)
     {
-        foreach (INamedTypeSymbol type in @namespace.GetTypeMembers())
+        if (@namespace.GetTypeMembers().FirstOrDefault(type =>
+                type is { IsGenericType: false, IsImplicitlyDeclared: false, CanBeReferencedByName: true }
+                && ErrorSymbols.CanName(type, compilation)) is { } found)
         {
-            if (!type.IsGenericType && !type.IsImplicitlyDeclared && ErrorSymbols.CanName(type, compilation))
-            {
-                return type;
-            }
+            return found;
         }
 
         foreach (INamespaceSymbol inner in @namespace.GetNamespaceMembers())

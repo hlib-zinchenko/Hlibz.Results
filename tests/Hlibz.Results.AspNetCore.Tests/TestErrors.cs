@@ -49,6 +49,9 @@ public sealed record CustomerNotFound(
     CustomerTier Tier,
     CustomerTier? PreviousTier) : Error;
 
+[Error("test_1008", ResultStatus.BadGateway, "The shipping provider failed.")]
+public sealed record ShippingProviderFailed : Error;
+
 public sealed class CustomerIdConverter : JsonConverter<CustomerId>
 {
     public override CustomerId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>

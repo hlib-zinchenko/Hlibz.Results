@@ -46,6 +46,12 @@ A success is `200` unless you configure it per app and HTTP method
 | `Conflict` | 409 |
 | `Unavailable` | 503 |
 | `TooManyRequests` | 429 |
+| `PaymentRequired` | 402 |
+| `Gone` | 410 |
+| `PreconditionFailed` | 412 |
+| `Locked` | 423 |
+| `BadGateway` | 502 |
+| `GatewayTimeout` | 504 |
 
 Every failure has this body, the error's own data as `details` (`validationErrors` instead for a
 `ValidationFailed`):

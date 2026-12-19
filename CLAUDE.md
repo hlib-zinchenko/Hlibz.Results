@@ -132,7 +132,9 @@ Four NuGet packages released together from one tag (plus a build tool packed ins
 Validation keys are stored raw in `ValidationFailed`; casing is an HTTP concern
 (`ValidationKeyFormatter`). Likewise `ResultStatus` (on each `[Error]`) says what failed
 (`Error` = business rule / bad request, `Invalid` = validation, `Unavailable` = dependency down,
-`TooManyRequests` = rate limited, 429)
+`TooManyRequests` = rate limited, 429, then `PaymentRequired` 402, `Gone` 410,
+`PreconditionFailed` 412, `Locked` 423, `BadGateway` 502, `GatewayTimeout` 504: new members go
+last, since the generator writes a status as its number)
 and `ResultHttpOptions.StatusCodes` maps it to HTTP (defaults 400/400/503; teams remap
 `Invalid`/`Error` to 422). Every status code goes through
 `ResultResponses.StatusCodeFor(status, options)`; adding a `ResultStatus` means a default in

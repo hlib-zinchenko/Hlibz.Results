@@ -102,6 +102,12 @@ error's details. Return an error where a result is expected: it converts.
 | `Conflict` | Conflicts with the current state | 409 |
 | `Unavailable` | A dependency is down; retry later | 503 |
 | `TooManyRequests` | Too many requests (a rate limit); retry later | 429 |
+| `PaymentRequired` | The plan or quota doesn't allow it; upgrade rather than retry | 402 |
+| `Gone` | It existed but is gone for good (an expired invite, say); stop asking | 410 |
+| `PreconditionFailed` | A condition the caller set (`If-Match`) doesn't hold; reload and retry | 412 |
+| `Locked` | Locked for now (being processed, say); retry once released | 423 |
+| `BadGateway` | A dependency answered with a failure or a response it couldn't use; retry later | 502 |
+| `GatewayTimeout` | A dependency didn't answer in time; retry later | 504 |
 
 ### Ambient errors
 

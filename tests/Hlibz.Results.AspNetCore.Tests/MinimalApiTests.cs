@@ -28,6 +28,7 @@ public sealed class MinimalApiTests
             "The data was changed by someone else. Please reload and retry."
         },
         { "rate-limited", HttpStatusCode.TooManyRequests, "Too many requests. Please retry later." },
+        { "bad-gateway", HttpStatusCode.BadGateway, "The shipping provider failed." },
     };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -74,6 +75,7 @@ public sealed class MinimalApiTests
             app.MapGet("/unavailable", () => Result.Failure(new Unavailable()).ToHttpResult());
             app.MapGet("/concurrency-conflict", () => Result.Failure(new ConcurrencyConflict()).ToHttpResult());
             app.MapGet("/rate-limited", () => Result.Failure(new RateLimited()).ToHttpResult());
+            app.MapGet("/bad-gateway", () => Result.Failure(new ShippingProviderFailed()).ToHttpResult());
         });
 
         using HttpResponseMessage response = await client.GetAsync($"/{route}", Ct);

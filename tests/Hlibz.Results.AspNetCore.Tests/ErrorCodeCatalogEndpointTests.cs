@@ -17,7 +17,8 @@ public sealed class ErrorCodeCatalogEndpointTests
     private static readonly string[] UserCodes =
     [
         "concurrency_conflict", "forbidden", "rate_limited", "test_1001", "test_1002", "test_1003",
-        "test_1004", "test_1005", "test_1006", "test_1007", "unauthorized", "unavailable", "validation_failed",
+        "test_1004", "test_1005", "test_1006", "test_1007", "test_1008", "unauthorized", "unavailable",
+        "validation_failed",
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

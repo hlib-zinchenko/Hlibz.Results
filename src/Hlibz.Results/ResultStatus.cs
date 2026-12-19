@@ -46,7 +46,8 @@ public enum ResultStatus
 
     /// <summary>
     /// Something the operation depends on is temporarily unavailable, e.g. an external service is
-    /// down; the caller may retry later (HTTP 503).
+    /// down; the caller may retry later (HTTP 503). See also <see cref="BadGateway"/> and
+    /// <see cref="GatewayTimeout"/>.
     /// </summary>
     Unavailable,
 
@@ -55,4 +56,42 @@ public enum ResultStatus
     /// later (HTTP 429).
     /// </summary>
     TooManyRequests,
+
+    /// <summary>
+    /// The caller's plan, subscription or quota doesn't allow this, e.g. a free tier's limit is
+    /// reached or a feature is paid-only; upgrading would, retrying won't (HTTP 402).
+    /// </summary>
+    PaymentRequired,
+
+    /// <summary>
+    /// What the request refers to existed but is gone for good, e.g. an expired invite or a
+    /// deleted resource; unlike <see cref="NotFound"/>, the caller should stop asking for it
+    /// (HTTP 410).
+    /// </summary>
+    Gone,
+
+    /// <summary>
+    /// A condition the caller set on the request doesn't hold, e.g. an <c>If-Match</c> ETag that
+    /// no longer matches; the caller may reload and retry (HTTP 412).
+    /// </summary>
+    PreconditionFailed,
+
+    /// <summary>
+    /// What the request refers to is locked for now, e.g. while it is being processed or while an
+    /// account is frozen; the caller may retry once it is released (HTTP 423).
+    /// </summary>
+    Locked,
+
+    /// <summary>
+    /// Something the operation depends on answered, but with a failure or a response it couldn't
+    /// use, e.g. an external API's error or malformed data; the caller may retry later
+    /// (HTTP 502).
+    /// </summary>
+    BadGateway,
+
+    /// <summary>
+    /// Something the operation depends on didn't answer in time; the caller may retry later
+    /// (HTTP 504).
+    /// </summary>
+    GatewayTimeout,
 }

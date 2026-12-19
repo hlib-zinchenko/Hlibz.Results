@@ -10,7 +10,10 @@ public sealed class ResultHttpOptions
     /// <summary>
     /// Gets the HTTP status code sent for each <see cref="ResultStatus"/>. Defaults:
     /// <c>Success</c> 200, <c>Error</c> 400, <c>Invalid</c> 400, <c>NotFound</c> 404,
-    /// <c>Unauthorized</c> 401, <c>Forbidden</c> 403, <c>Conflict</c> 409, <c>Unavailable</c> 503.
+    /// <c>Unauthorized</c> 401, <c>Forbidden</c> 403, <c>Conflict</c> 409, <c>Unavailable</c> 503,
+    /// <c>TooManyRequests</c> 429, <c>PaymentRequired</c> 402, <c>Gone</c> 410,
+    /// <c>PreconditionFailed</c> 412, <c>Locked</c> 423, <c>BadGateway</c> 502,
+    /// <c>GatewayTimeout</c> 504.
     /// Change an entry to follow your API's conventions, e.g.
     /// <c>options.StatusCodes[ResultStatus.Invalid] = StatusCodes.Status422UnprocessableEntity</c>.
     /// </summary>
@@ -32,6 +35,15 @@ public sealed class ResultHttpOptions
             Microsoft.AspNetCore.Http.StatusCodes.Status503ServiceUnavailable,
         [ResultStatus.TooManyRequests] =
             Microsoft.AspNetCore.Http.StatusCodes.Status429TooManyRequests,
+        [ResultStatus.PaymentRequired] =
+            Microsoft.AspNetCore.Http.StatusCodes.Status402PaymentRequired,
+        [ResultStatus.Gone] = Microsoft.AspNetCore.Http.StatusCodes.Status410Gone,
+        [ResultStatus.PreconditionFailed] =
+            Microsoft.AspNetCore.Http.StatusCodes.Status412PreconditionFailed,
+        [ResultStatus.Locked] = Microsoft.AspNetCore.Http.StatusCodes.Status423Locked,
+        [ResultStatus.BadGateway] = Microsoft.AspNetCore.Http.StatusCodes.Status502BadGateway,
+        [ResultStatus.GatewayTimeout] =
+            Microsoft.AspNetCore.Http.StatusCodes.Status504GatewayTimeout,
     };
 
     /// <summary>

@@ -74,3 +74,7 @@ jobs:
       # A web app on the packed package writes its error code files at build time.
       - name: Packed error code files
         run: .github/scripts/check-packed-error-code-files.sh ./artifacts
+
+      # The agent skills in the packages are the ones in src, and valid for a project using them.
+      - name: Packed skills
+        run: .github/scripts/check-packed-skills.sh ./artifacts

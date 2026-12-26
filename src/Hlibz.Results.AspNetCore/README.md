@@ -88,6 +88,10 @@ its metadata when it builds the endpoint, even under `WithResultResponses()`), t
 `ResultEnvelope<T>`s and values you return, and each error type with data (one missing goes out
 without `details`).
 
+The package carries an
+[agent skill](https://github.com/hlib-zinchenko/Hlibz.Results#agent-skills) that teaches a coding
+agent to use it.
+
 Targets .NET 11 (C# 15 unions). .NET 10 apps stay on 2.x.
 
 ## A family of packages

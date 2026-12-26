@@ -640,6 +640,24 @@ It also suppresses CA1815 ("override equals on value types") on error sets, as `
 union has no equality members of its own, and an error set is never compared. Any other struct
 keeps the warning.
 
+## Agent skills
+
+`Hlibz.Results`, `Hlibz.Results.AspNetCore` and `Hlibz.Results.Mcp` each carry an
+[agent skill](https://agentskills.io): a short guide that tells a coding agent (Claude Code,
+Copilot, Codex) how to use the version you reference, including the mistakes a build doesn't catch.
+Agents don't read the NuGet cache, so copy the skills into your repository with
+[dotnet-package-skills](https://www.nuget.org/packages/dotnet-package-skills), a prerelease tool
+from the NuGet team:
+
+```bash
+dotnet tool install --global dotnet-package-skills --prerelease
+dotnet-package-skills install                                # .agents/skills
+dotnet-package-skills install --destination .claude/skills   # Claude Code
+```
+
+It copies the skills of the packages your projects reference directly. Read them, commit them, and
+run it again after an update.
+
 ## Limitations
 
 - **`[ApiController]` model-binding failures.** Controllers with `[ApiController]` answer them

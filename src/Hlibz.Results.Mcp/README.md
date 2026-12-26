@@ -65,6 +65,10 @@ unwraps its result with `ValueOrThrow()` (or `ThrowIfFailed()`). Without `WithTo
 
 Works with the MCP C# SDK (ModelContextProtocol) 2.4.0 and later.
 
+The package carries an
+[agent skill](https://github.com/hlib-zinchenko/Hlibz.Results#agent-skills) that teaches a coding
+agent to use it.
+
 Targets .NET 11 (C# 15 unions). .NET 10 apps stay on 2.x.
 
 ## A family of packages

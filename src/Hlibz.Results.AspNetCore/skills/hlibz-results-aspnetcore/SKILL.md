@@ -14,7 +14,8 @@ Declaring errors and error sets is the `hlibz-results` skill. If it isn't instal
 **A `Result` that reaches ASP.NET Core unconverted is sent as `200 OK`, failures included**, with a
 body like `{"isSuccess":false,"error":{}}`. The build reports it (HRES008) for controller actions and
 for endpoints mapped straight from `app`, but **not** for endpoints mapped on a route builder passed
-in as a parameter, in an endpoint class, or behind a filter. Check each endpoint you touch for
+in as a parameter, in an endpoint class, or behind a filter. `Ok(result)` has the same fault, even
+under `WithResultResponses()`: never put a result in `Ok`, `Created` or `Accepted`. Check each endpoint you touch for
 exactly one of these:
 
 | Endpoint | Conversion |

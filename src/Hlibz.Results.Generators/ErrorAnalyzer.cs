@@ -100,7 +100,7 @@ public sealed class ErrorAnalyzer : DiagnosticAnalyzer
     internal static readonly DiagnosticDescriptor UnconvertedResult = new(
         "HRES008",
         "Result is returned without being converted",
-        "This {0} returns {1} as is, so its failures go out as successes: {2}",
+        "This {0} sends {1} as is, so its failures go out as successes: {2}",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,

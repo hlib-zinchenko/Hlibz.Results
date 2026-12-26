@@ -639,10 +639,16 @@ at runtime:
 | `HRES005` | An error is returned (converted, or passed to `Failure`) where the result's error set doesn't list it; or a smaller set's error passed on (its `Error`, or through `Bind`) isn't listed in the larger set. |
 | `HRES006` | An `[Error]` has a blank code or the `Success` status. |
 | `HRES007` | An MCP `Guide<TError>(...)` names a `{placeholder}` that isn't one of the error's details or `{message}`: a typo, or a property renamed or removed. Names match ignoring case, `_` and `-` (the JSON naming policy is set at runtime, where the server's startup check is exact); guidance built at runtime is left to that check. |
-| `HRES008` | A minimal API endpoint, a controller action or an MCP tool returns a `Result` as is, with nothing to convert it: every failure would go out as a success (a `200`). |
+| `HRES008` | A minimal API endpoint, a controller action or an MCP tool returns a `Result` as is, with nothing to convert it, or a result goes into `Ok(...)` (or `Created`, `Accepted`) unchecked: every failure would go out as a success (a `200`). |
 
 `HRES008` needs the package that converts: Hlibz.Results.AspNetCore for endpoints and actions,
-Hlibz.Results.Mcp for tools. It reports an endpoint only when it can follow the route builder back
+Hlibz.Results.Mcp for tools. `Results.Ok(result)`, `TypedResults.Ok(result)` and a controller's
+`Ok(result)` are reported wherever they are, even under `WithResultResponses()`, which leaves an
+`IResult` alone; not when the method reads the result elsewhere or gets it as a parameter, since it
+may have been checked.
+`McpServerTool.Create` counts as a tool.
+
+It reports an endpoint that returns the result itself only when it can follow the route builder back
 to the `WebApplication` in the same method. It says nothing where something may convert the result
 out of its sight: endpoints mapped on a route builder or group passed in as a parameter
 (`MapCities(this IEndpointRouteBuilder app)`), in an endpoint class, or behind an endpoint filter or

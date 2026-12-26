@@ -113,7 +113,7 @@ public sealed class UnconvertedResultTests
         Diagnostic diagnostic = Assert.Single(await AnalyzeEndpointsAsync("app.MapGet(\"a\", Cities.Get);"));
 
         Assert.Equal(
-            "This endpoint returns Result<City, GetCityError> as is, so its failures go out as successes: "
+            "This endpoint sends Result<City, GetCityError> as is, so its failures go out as successes: "
             + "add WithResultResponses() to it or to its route group, or return ToHttpResult()",
             Message(diagnostic));
     }
@@ -156,7 +156,7 @@ public sealed class UnconvertedResultTests
         Assert.Equal(["DeleteAsync", "Get", "GetWrappedAsync"], diagnostics.Select(SourceOf).Order(StringComparer.Ordinal));
         Assert.All(diagnostics, diagnostic => Assert.Equal("HRES008", diagnostic.Id));
         Assert.Equal(
-            "This controller action returns Result<City, GetCityError> as is, so its failures go out as successes: "
+            "This controller action sends Result<City, GetCityError> as is, so its failures go out as successes: "
             + "return ToActionResult()",
             Message(Assert.Single(diagnostics, diagnostic => SourceOf(diagnostic) == "Get")));
     }
@@ -183,9 +183,80 @@ public sealed class UnconvertedResultTests
         Assert.Equal(["Delete", "GetAsync"], diagnostics.Select(SourceOf).Order(StringComparer.Ordinal));
         Assert.All(diagnostics, diagnostic => Assert.Equal("HRES008", diagnostic.Id));
         Assert.Equal(
-            "This MCP tool returns Result as is, so its failures go out as successes: "
+            "This MCP tool sends Result as is, so its failures go out as successes: "
             + "return ValueOrThrow(), or call ThrowIfFailed()",
             Message(Assert.Single(diagnostics, diagnostic => SourceOf(diagnostic) == "Delete")));
+    }
+
+    [Theory]
+    [InlineData("group.MapGet(\"a\", () => Microsoft.AspNetCore.Http.Results.Ok(Cities.Get())).WithResultResponses();", "Cities.Get()")]
+    [InlineData("app.MapGet(\"a\", async () => TypedResults.Ok(await Cities.GetAsync()));", "await Cities.GetAsync()")]
+    [InlineData("app.MapPost(\"a\", () => TypedResults.Created(\"a/1\", Cities.Get()));", "Cities.Get()")]
+    [InlineData("app.MapGet(\"a\", () => { var city = Cities.Get(); return TypedResults.Ok(city); });", "city")]
+    [InlineData("app.MapGet(\"a\", () => TypedResults.Ok(Cities.Get().Map(city => city.Name)));", "Cities.Get().Map(city => city.Name)")]
+    public async Task Analyze_WithASuccessOfAnUncheckedResult_ReportsHres008OnTheResult(string statements, string result)
+    {
+        Diagnostic diagnostic = Assert.Single(await AnalyzeEndpointsAsync(statements));
+
+        Assert.Equal("HRES008", diagnostic.Id);
+        Assert.Equal(result, SourceOf(diagnostic));
+        Assert.EndsWith("so its failures go out as successes: return ToHttpResult() instead", Message(diagnostic), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("var city = Cities.Get(); if (city.IsFailure) { return Microsoft.AspNetCore.Http.Results.NotFound(); } return Microsoft.AspNetCore.Http.Results.Ok(city);")]
+    [InlineData("var city = Cities.Get(); return city is { IsSuccess: true } ? Microsoft.AspNetCore.Http.Results.Ok(city) : Microsoft.AspNetCore.Http.Results.NotFound();")]
+    [InlineData("return Microsoft.AspNetCore.Http.Results.Ok(new City(\"Kyiv\"));")]
+    [InlineData("return Microsoft.AspNetCore.Http.Results.BadRequest(Cities.Get());")]
+    [InlineData("var city = Cities.Get(); if (city.IsFailure) { return Microsoft.AspNetCore.Http.Results.NotFound(); } return Microsoft.AspNetCore.Http.Results.Ok(city.Map(value => value.Name));")]
+    [InlineData("var city = Cities.Get(); if (city.IsFailure) { return Microsoft.AspNetCore.Http.Results.NotFound(); } var name = city.Map(value => value.Name); return Microsoft.AspNetCore.Http.Results.Ok(name);")]
+    [InlineData("return Cities.Get() is { IsSuccess: true } city ? Microsoft.AspNetCore.Http.Results.Ok(city) : Microsoft.AspNetCore.Http.Results.NotFound();")]
+    [InlineData("return Microsoft.AspNetCore.Http.Results.Ok(Result.Success());")]
+    [InlineData("return Send(Cities.Get()); static IResult Send(Result city) => Microsoft.AspNetCore.Http.Results.Ok(city);")]
+    public async Task Analyze_WithASuccessOfACheckedResult_ReportsNothing(string body)
+    {
+        Assert.Empty(await AnalyzeEndpointsAsync($"app.MapGet(\"a\", IResult () => {{ {body} }});"));
+    }
+
+    [Fact]
+    public async Task Analyze_WithActionSendingOkOfAResult_ReportsHres008OnTheResult()
+    {
+        Diagnostic diagnostic = Assert.Single(await Compiler.AnalyzeAsync(Types + """
+            public sealed class CitiesController : ControllerBase
+            {
+                [HttpGet("a")]
+                public IActionResult Get() => Ok(Cities.Get());
+
+                [HttpGet("b")]
+                public IActionResult GetChecked()
+                {
+                    Result<City, GetCityError> city = Cities.Get();
+                    return city.IsSuccess ? Ok(city) : NotFound();
+                }
+            }
+            """));
+
+        Assert.Equal("Cities.Get()", SourceOf(diagnostic));
+        Assert.Equal(
+            "This Ok(…) sends Result<City, GetCityError> as is, so its failures go out as successes: "
+            + "return ToActionResult() instead",
+            Message(diagnostic));
+    }
+
+    [Fact]
+    public async Task Analyze_WithToolCreatedFromAMethodReturningAResult_ReportsHres008OnTheCreateCall()
+    {
+        Diagnostic diagnostic = Assert.Single(await Compiler.AnalyzeAsync(Types + """
+            public static class CityTools
+            {
+                public static McpServerTool Raw() => McpServerTool.Create(() => Cities.Get());
+
+                public static McpServerTool Unwrapped() => McpServerTool.Create(() => Cities.Get().ValueOrThrow());
+            }
+            """));
+
+        Assert.Equal("HRES008", diagnostic.Id);
+        Assert.Equal("Create", SourceOf(diagnostic));
     }
 
     [Fact]

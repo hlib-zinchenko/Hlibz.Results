@@ -10,7 +10,8 @@ namespace Hlibz.Results.Generators;
 /// <c>Result</c> nothing converts, which goes out as a success (a <c>200</c>) even when it failed.
 /// An endpoint is reported only when its route builder can be followed to the
 /// <c>WebApplication</c> with nothing on the way that may convert: a route group that is a
-/// parameter, an endpoint filter or an extension method that isn't known is left alone.
+/// parameter, an endpoint filter or an extension method that isn't known is left alone. So is an
+/// <c>Ok(result)</c> whose result the method reads elsewhere: it may have checked it.
 /// </summary>
 internal sealed class UnconvertedResults
 {
@@ -19,6 +20,10 @@ internal sealed class UnconvertedResults
 
     private const string ActionFix = "return ToActionResult()";
 
+    private const string HttpCallFix = "return ToHttpResult() instead";
+
+    private const string ActionCallFix = "return ToActionResult() instead";
+
     private const string ToolFix = "return ValueOrThrow(), or call ThrowIfFailed()";
 
     private readonly INamedTypeSymbol _result;
@@ -26,11 +31,14 @@ internal sealed class UnconvertedResults
     private readonly INamedTypeSymbol? _conventions;
     private readonly INamedTypeSymbol? _webApplication;
     private readonly INamedTypeSymbol? _routeBuilderExtensions;
+    private readonly INamedTypeSymbol? _results;
+    private readonly INamedTypeSymbol? _typedResults;
     private readonly INamedTypeSymbol? _controllerBase;
     private readonly INamedTypeSymbol? _controller;
     private readonly INamedTypeSymbol? _nonController;
     private readonly INamedTypeSymbol? _nonAction;
     private readonly INamedTypeSymbol? _tool;
+    private readonly INamedTypeSymbol? _toolFactory;
 
     private UnconvertedResults(INamedTypeSymbol result, Compilation compilation, bool http, bool mcp)
     {
@@ -49,6 +57,8 @@ internal sealed class UnconvertedResults
             _webApplication = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Builder.WebApplication");
             _routeBuilderExtensions = compilation.GetTypeByMetadataName(
                 "Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions");
+            _results = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Http.Results");
+            _typedResults = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Http.TypedResults");
             _controllerBase = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Mvc.ControllerBase");
             _controller = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Mvc.ControllerAttribute");
             _nonController = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Mvc.NonControllerAttribute");
@@ -58,6 +68,7 @@ internal sealed class UnconvertedResults
         if (mcp)
         {
             _tool = compilation.GetTypeByMetadataName("ModelContextProtocol.Server.McpServerToolAttribute");
+            _toolFactory = compilation.GetTypeByMetadataName("ModelContextProtocol.Server.McpServerTool");
         }
     }
 
@@ -105,32 +116,30 @@ internal sealed class UnconvertedResults
 
     /// <summary>
     /// Reports a <c>MapGet</c> (or any <c>Map…</c>) call whose handler returns a result that
-    /// surely isn't converted.
+    /// surely isn't converted, an <c>Ok(result)</c> (or another success) of a result nothing has
+    /// checked, and a <c>McpServerTool.Create</c> of a method that returns a result.
     /// </summary>
     /// <param name="context">The call's context.</param>
     public void AnalyzeInvocation(OperationAnalysisContext context)
     {
         IInvocationOperation invocation = (IInvocationOperation)context.Operation;
-        if (_webApplication is null
-            || !IsRouteBuilderExtension(invocation.TargetMethod)
-            || invocation.Arguments.FirstOrDefault(argument => argument.Parameter?.Name == "handler") is not { } handler
-            || ReturnTypeOf(handler.Value) is not { } returned
-            || !IsResult(returned)
-            || FirstArgumentOf(invocation) is not { } routeBuilder)
+        INamedTypeSymbol type = invocation.TargetMethod.ContainingType;
+        if (IsRouteBuilderExtension(invocation.TargetMethod))
         {
-            return;
+            AnalyzeEndpoint(context, invocation);
         }
-
-        IOperation root = invocation;
-        while (root.Parent is { } parent)
+        else if (SymbolEqualityComparer.Default.Equals(type, _results)
+                 || SymbolEqualityComparer.Default.Equals(type, _typedResults))
         {
-            root = parent;
+            AnalyzeSuccess(context, invocation, HttpCallFix);
         }
-
-        HashSet<ILocalSymbol> seen = new(SymbolEqualityComparer.Default);
-        if (IsLeftAsIs(invocation, root, seen) && ComesFromTheAppAsIs(routeBuilder, root, seen))
+        else if (SymbolEqualityComparer.Default.Equals(type, _controllerBase))
         {
-            Report(context.ReportDiagnostic, NameLocationOf(invocation), "endpoint", returned, EndpointFix);
+            AnalyzeSuccess(context, invocation, ActionCallFix);
+        }
+        else if (SymbolEqualityComparer.Default.Equals(type, _toolFactory))
+        {
+            AnalyzeToolFactory(context, invocation);
         }
     }
 
@@ -147,7 +156,8 @@ internal sealed class UnconvertedResults
             returned.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
             fix));
 
-    private static ITypeSymbol? ReturnTypeOf(IOperation handler)
+    /// <summary>The lambda, method or delegate's <c>Invoke</c> that <paramref name="handler"/> runs.</summary>
+    private static IMethodSymbol? MethodOf(IOperation handler)
     {
         IOperation value = WithoutConversions(handler);
         if (value is IDelegateCreationOperation creation)
@@ -157,9 +167,9 @@ internal sealed class UnconvertedResults
 
         return value switch
         {
-            IAnonymousFunctionOperation lambda => lambda.Symbol.ReturnType,
-            IMethodReferenceOperation method => method.Method.ReturnType,
-            _ => (value.Type as INamedTypeSymbol)?.DelegateInvokeMethod?.ReturnType,
+            IAnonymousFunctionOperation lambda => lambda.Symbol,
+            IMethodReferenceOperation method => method.Method,
+            _ => (value.Type as INamedTypeSymbol)?.DelegateInvokeMethod,
         };
     }
 
@@ -183,6 +193,23 @@ internal sealed class UnconvertedResults
             ? member.Name.GetLocation()
             : invocation.Syntax.GetLocation();
 
+    private static IOperation RootOf(IOperation operation)
+    {
+        IOperation root = operation;
+        while (root.Parent is { } parent)
+        {
+            root = parent;
+        }
+
+        return root;
+    }
+
+    private static IOperation? InitialValueOf(ILocalSymbol local, IOperation root) =>
+        root.Descendants()
+            .OfType<IVariableDeclaratorOperation>()
+            .FirstOrDefault(declarator => SymbolEqualityComparer.Default.Equals(declarator.Symbol, local))
+            ?.Initializer?.Value;
+
     private static bool HasAttribute(ISymbol symbol, INamedTypeSymbol? attribute) =>
         attribute is not null
         && symbol.GetAttributes().Any(candidate => IsOrDerivesFrom(candidate.AttributeClass, attribute));
@@ -199,6 +226,60 @@ internal sealed class UnconvertedResults
         }
     }
 
+    private void AnalyzeSuccess(OperationAnalysisContext context, IInvocationOperation invocation, string fix)
+    {
+        if (invocation.TargetMethod.Name is not ("Ok" or "Created" or "CreatedAtRoute" or "CreatedAtAction"
+            or "Accepted" or "AcceptedAtRoute" or "AcceptedAtAction"))
+        {
+            return;
+        }
+
+        foreach (IOperation value in invocation.Arguments.Select(argument => WithoutConversions(argument.Value)))
+        {
+            if (value.Type is { } type && IsResult(type) && IsUnchecked(value, RootOf(invocation)))
+            {
+                Report(
+                    context.ReportDiagnostic,
+                    value.Syntax.GetLocation(),
+                    $"{invocation.TargetMethod.Name}(…)",
+                    type,
+                    fix);
+            }
+        }
+    }
+
+    // A method with [McpServerTool] is reported where it's declared.
+    private void AnalyzeToolFactory(OperationAnalysisContext context, IInvocationOperation invocation)
+    {
+        if (invocation.TargetMethod.Name == "Create"
+            && invocation.Arguments.FirstOrDefault(argument => argument.Parameter?.Name == "method") is { } method
+            && MethodOf(method.Value) is { } target
+            && IsResult(target.ReturnType)
+            && !HasAttribute(target, _tool))
+        {
+            Report(context.ReportDiagnostic, NameLocationOf(invocation), "MCP tool", target.ReturnType, ToolFix);
+        }
+    }
+
+    private void AnalyzeEndpoint(OperationAnalysisContext context, IInvocationOperation invocation)
+    {
+        if (_webApplication is null
+            || invocation.Arguments.FirstOrDefault(argument => argument.Parameter?.Name == "handler") is not { } handler
+            || MethodOf(handler.Value)?.ReturnType is not { } returned
+            || !IsResult(returned)
+            || FirstArgumentOf(invocation) is not { } routeBuilder)
+        {
+            return;
+        }
+
+        IOperation root = RootOf(invocation);
+        HashSet<ILocalSymbol> seen = new(SymbolEqualityComparer.Default);
+        if (IsLeftAsIs(invocation, root, seen) && ComesFromTheAppAsIs(routeBuilder, root, seen))
+        {
+            Report(context.ReportDiagnostic, NameLocationOf(invocation), "endpoint", returned, EndpointFix);
+        }
+    }
+
     private bool IsResult(ITypeSymbol type)
     {
         while (type is INamedTypeSymbol { TypeArguments.Length: 1 } named && _wrappers.Contains(named.OriginalDefinition))
@@ -208,6 +289,28 @@ internal sealed class UnconvertedResults
 
         return IsOrDerivesFrom(type, _result);
     }
+
+    /// <summary>
+    /// Gets whether nothing can have checked the result <paramref name="value"/> is, or is made
+    /// from: a call's, kept in no more than a local read once. A parameter's caller, a pattern or
+    /// another line that reads the local may have, and a <c>Success(…)</c> needs no check.
+    /// </summary>
+    private bool IsUnchecked(IOperation value, IOperation root) =>
+        value.DescendantsAndSelf().All(part => part switch
+        {
+            IPropertyReferenceOperation property => !IsResult(property.Property.ContainingType) && !IsResultValue(property),
+            ILocalReferenceOperation { Local: { } local } when IsResultValue(part) =>
+                root.Descendants()
+                    .OfType<ILocalReferenceOperation>()
+                    .Count(reference => SymbolEqualityComparer.Default.Equals(reference.Local, local)) == 1
+                && InitialValueOf(local, root) is { } initial
+                && IsUnchecked(initial, root),
+            IParameterReferenceOperation or IFieldReferenceOperation => !IsResultValue(part),
+            IInvocationOperation { TargetMethod: { Name: "Success", IsStatic: true } success } => !IsResult(success.ContainingType),
+            _ => true,
+        });
+
+    private bool IsResultValue(IOperation operation) => operation.Type is { } type && IsResult(type);
 
     // As ASP.NET Core finds them, an abstract base controller's actions included.
     private bool IsAction(IMethodSymbol method)
@@ -315,10 +418,7 @@ internal sealed class UnconvertedResults
                     current = FirstArgumentOf(call);
                     break;
                 case ILocalReferenceOperation { Local: { } local } when seen.Add(local) && IsLocalLeftAsIs(local, root, seen):
-                    current = root.Descendants()
-                        .OfType<IVariableDeclaratorOperation>()
-                        .FirstOrDefault(declarator => SymbolEqualityComparer.Default.Equals(declarator.Symbol, local))
-                        ?.Initializer?.Value;
+                    current = InitialValueOf(local, root);
                     break;
                 default:
                     return false;

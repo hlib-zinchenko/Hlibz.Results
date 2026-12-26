@@ -3,11 +3,12 @@
     <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
     <!--
-        Package validation checks the packed assemblies. 3.0 breaks 2.x on purpose (typed errors,
-        .NET 11 only), so there's no baseline until 3.0.0 ships; then set it to 3.0.0.
+        Package validation checks the packed assemblies, and that nothing 3.0.0 has was removed or
+        changed: 3.x must not break its consumers. Only a new major moves the baseline.
     -->
     <PropertyGroup>
         <EnablePackageValidation>true</EnablePackageValidation>
+        <PackageValidationBaselineVersion>3.0.0</PackageValidationBaselineVersion>
     </PropertyGroup>
 
     <ItemGroup>

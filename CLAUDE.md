@@ -35,10 +35,14 @@ Four NuGet packages released together from one tag (plus a build tool packed ins
   Hlibz.Results under `analyzers/dotnet/cs` with `buildTransitive/Hlibz.Results.targets`):
   `ErrorManifestGenerator` writes each assembly's `ErrorManifestAttribute` (an `ErrorDescriptor`
   per described error type, read with `ErrorDescriptor.For(Type)`/`For<TError>()`, an
-  `ErrorSetDescriptor` per union of error types with a `switch` that wraps an error in the union); `ErrorAnalyzer` reports `HRES001`-`HRES007` (all errors: what
+  `ErrorSetDescriptor` per union of error types with a `switch` that wraps an error in the union); `ErrorAnalyzer` reports `HRES001`-`HRES008` (all errors: what
   would fail at runtime; `HRES007` (`GuidancePlaceholders`) is `ToolErrorCatalog`'s placeholder check on a constant
   `ToolErrorOptions.Guide<TError>` template, names matched loosely since the naming policy is runtime's, found by
-  metadata name so the generator needn't reference Hlibz.Results.Mcp; `HRES005` also checks a smaller set passed on into a larger one, case by
+  metadata name so the generator needn't reference Hlibz.Results.Mcp; `HRES008` (`UnconvertedResults`) is a result an
+  endpoint, action or tool returns unconverted, only with the package that converts it referenced; an endpoint is reported
+  only when its route builder is followed to the `WebApplication` through harmless calls, since a false alarm breaks a
+  consumer's build and a miss doesn't, so whatever may convert (a parameter, a filter, an unknown extension) silences it;
+  `HRES005` also checks a smaller set passed on into a larger one, case by
   case: `Result.Error` read off a `Result<T, TSmall>`, and a `ResultExtensions` call whose first
   parameter's set differs from its return's); `ErrorSetSuppressor` suppresses CA1815 on error sets; `ErrorSymbols` holds the shared rules. The tests compile C# 15 in memory
   with Roslyn 5.12 (`VersionOverride`), the SDK's. CI's `.github/scripts/check-packed-generator.sh`

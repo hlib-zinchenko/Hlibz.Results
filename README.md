@@ -238,6 +238,10 @@ orders.MapDelete("{id:int}", (int id, OrderService service) => service.Delete(id
 Handlers that return anything else are left alone, so it's safe on a whole group, and a response
 a filter sends in place of the handler's (a validation failure, say) goes out as it is.
 
+Without it, or a `ToHttpResult()` in the handler, ASP.NET Core would write the `Result` itself as
+the body of a `200`, even for a failure. Where the build can tell, that's an error
+([`HRES008`](#build-errors)).
+
 A handler returning a `Result<T, TError>` gets its errors documented too: one response per status
 code they are sent with (`404 ErrorResponse`, `409 ErrorResponse`), unless the endpoint
 documents that status itself, and every error in the endpoint's `DeclaredErrorsMetadata`, with
@@ -519,7 +523,7 @@ A failed `delete_city`:
 ```
 
 - **Unwrapping.** MCP tools return their value, which the SDK serializes before any filter sees
-  it, so a tool can't return the result itself: `ValueOrThrow()` (or `ThrowIfFailed()` on a plain
+  it, so a tool can't return the result itself ([`HRES008`](#build-errors)): `ValueOrThrow()` (or `ThrowIfFailed()` on a plain
   `Result`) throws a `ToolErrorException`, which `WithToolErrors` turns into the error above.
   Without `WithToolErrors` it is still an `McpException`, sent as `"code: message"`.
 - **Guidance.** `{name}` placeholders are the error's details as they go out (`{cityId}`); a
@@ -635,6 +639,16 @@ at runtime:
 | `HRES005` | An error is returned (converted, or passed to `Failure`) where the result's error set doesn't list it; or a smaller set's error passed on (its `Error`, or through `Bind`) isn't listed in the larger set. |
 | `HRES006` | An `[Error]` has a blank code or the `Success` status. |
 | `HRES007` | An MCP `Guide<TError>(...)` names a `{placeholder}` that isn't one of the error's details or `{message}`: a typo, or a property renamed or removed. Names match ignoring case, `_` and `-` (the JSON naming policy is set at runtime, where the server's startup check is exact); guidance built at runtime is left to that check. |
+| `HRES008` | A minimal API endpoint, a controller action or an MCP tool returns a `Result` as is, with nothing to convert it: every failure would go out as a success (a `200`). |
+
+`HRES008` needs the package that converts: Hlibz.Results.AspNetCore for endpoints and actions,
+Hlibz.Results.Mcp for tools. It reports an endpoint only when it can follow the route builder back
+to the `WebApplication` in the same method. It says nothing where something may convert the result
+out of its sight: endpoints mapped on a route builder or group passed in as a parameter
+(`MapCities(this IEndpointRouteBuilder app)`), in an endpoint class, or behind an endpoint filter or
+an extension method of your own. Test that a failure there gets its status. If a filter of your
+own converts every action's result, turn the rule off in `.editorconfig`:
+`dotnet_diagnostic.HRES008.severity = none`.
 
 It also suppresses CA1815 ("override equals on value types") on error sets, as `HRESSPR1815`: a
 union has no equality members of its own, and an error set is never compared. Any other struct

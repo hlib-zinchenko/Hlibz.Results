@@ -23,8 +23,8 @@ public static async Task<Unit> DeleteAsync(CityService cities, Guid cityId, Canc
 ```
 
 1. **Unwrap the result**: return `T` and end with `ValueOrThrow()`, or `ThrowIfFailed()` for a plain
-   `Result`. A tool that returns the `Result` itself reports every failure to the model **as a
-   success**, and nothing warns about it.
+   `Result`. A tool that returns the `Result` itself would report every failure to the model as a
+   success, so it fails the build (HRES008).
 2. **Declare its errors** with the attributes above. An undeclared error still fails the call, but
    it's missing from the tool's `_meta` and its missing guidance goes unnoticed. In a server that
    registers tools with Hlibz.UseCases.Mcp's `WithUseCaseTools()`, the use case's errors are

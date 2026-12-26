@@ -63,10 +63,13 @@ internal static class Compiler
     /// compile error so a test can't pass on a source that doesn't compile.
     /// </summary>
     /// <param name="source">The source.</param>
+    /// <param name="without">The file names of assemblies not to reference.</param>
     /// <returns>What the analyzer reported.</returns>
-    public static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string source)
+    public static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string source, params string[] without)
     {
         CSharpCompilation compilation = Compile(source);
+        compilation = compilation.RemoveReferences(compilation.References.Where(reference =>
+            without.Contains(Path.GetFileName(reference.Display), StringComparer.Ordinal)));
         Assert.Empty(compilation.GetDiagnostics(TestContext.Current.CancellationToken).Where(IsError));
         return await compilation
             .WithAnalyzers([new ErrorAnalyzer()])

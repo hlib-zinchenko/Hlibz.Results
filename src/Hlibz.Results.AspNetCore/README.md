@@ -26,7 +26,9 @@ app.MapErrorCodes(); // GET api/error-codes → [{ "code": "cities_1002", "statu
 `WithResultResponses()` lets handlers return a result as is, and documents each error a
 `Result<T, TError>` declares: a response per status code, plus `DeclaredErrorsMetadata` for
 documentation that shows each error's details. Without it, call `ToHttpResult()`; in a
-controller, `ToActionResult()` sends the same status codes and bodies. A handler returning an
+controller, `ToActionResult()` sends the same status codes and bodies. With none of these a failure
+would go out as a `200`: the build reports that where it can tell
+([`HRES008`](https://github.com/hlib-zinchenko/Hlibz.Results#build-errors)). A handler returning an
 `IResult` (a file, say) declares its errors with `.ProducesErrorSet<TErrorSet>()`.
 
 A success is `200` unless you configure it per app and HTTP method

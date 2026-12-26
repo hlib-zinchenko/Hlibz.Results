@@ -12,8 +12,10 @@ Declaring errors and error sets is the `hlibz-results` skill. If it isn't instal
 ## Convert every result
 
 **A `Result` that reaches ASP.NET Core unconverted is sent as `200 OK`, failures included**, with a
-body like `{"isSuccess":false,"error":{}}`. Nothing warns about it, so check each endpoint you touch
-for exactly one of these:
+body like `{"isSuccess":false,"error":{}}`. The build reports it (HRES008) for controller actions and
+for endpoints mapped straight from `app`, but **not** for endpoints mapped on a route builder passed
+in as a parameter, in an endpoint class, or behind a filter. Check each endpoint you touch for
+exactly one of these:
 
 | Endpoint | Conversion |
 |---|---|

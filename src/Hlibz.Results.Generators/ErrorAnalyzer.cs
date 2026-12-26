@@ -12,8 +12,9 @@ namespace Hlibz.Results.Generators;
 /// (<c>HRES001</c>, <c>HRES002</c>, <c>HRES006</c>), two error types sharing a code
 /// (<c>HRES003</c>), a <c>Result&lt;T, TError&gt;</c> whose <c>TError</c> isn't an error set
 /// (<c>HRES004</c>) or an error returned where the set doesn't list it (<c>HRES005</c>), one
-/// passed on from a smaller error set included, and MCP guidance naming a detail its error
-/// doesn't have (<c>HRES007</c>).
+/// passed on from a smaller error set included, MCP guidance naming a detail its error doesn't
+/// have (<c>HRES007</c>), and a result returned from an endpoint, an action or a tool with nothing
+/// to convert it (<c>HRES008</c>).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ErrorAnalyzer : DiagnosticAnalyzer
@@ -95,6 +96,16 @@ public sealed class ErrorAnalyzer : DiagnosticAnalyzer
         isEnabledByDefault: true,
         helpLinkUri: HelpLink);
 
+    /// <summary>HRES008: a result that goes out as a success even when it failed.</summary>
+    internal static readonly DiagnosticDescriptor UnconvertedResult = new(
+        "HRES008",
+        "Result is returned without being converted",
+        "This {0} returns {1} as is, so its failures go out as successes: {2}",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLink);
+
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
         ImmutableArray.Create(
@@ -104,7 +115,8 @@ public sealed class ErrorAnalyzer : DiagnosticAnalyzer
             NotAnErrorSet,
             NotInErrorSet,
             InvalidAttribute,
-            UnknownPlaceholder);
+            UnknownPlaceholder,
+            UnconvertedResult);
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -129,6 +141,12 @@ public sealed class ErrorAnalyzer : DiagnosticAnalyzer
             start.RegisterOperationAction(
                 operationContext => AnalyzeInvocation(operationContext, symbols),
                 OperationKind.Invocation);
+            if (UnconvertedResults.For(start.Compilation, symbols) is { } unconverted)
+            {
+                start.RegisterSymbolAction(unconverted.AnalyzeMethod, SymbolKind.Method);
+                start.RegisterOperationAction(unconverted.AnalyzeInvocation, OperationKind.Invocation);
+            }
+
             start.RegisterCompilationEndAction(end => ReportDuplicates(end, codes));
         });
     }

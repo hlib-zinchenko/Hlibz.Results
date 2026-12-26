@@ -28,6 +28,9 @@ builder.Services.AddMcpServer()
         .Guide<ValidationFailed>("Fix these arguments and call the tool again: {errors}"));
 ```
 
+`ValueOrThrow()` (or `ThrowIfFailed()`) is what fails the call: a tool that returns the result
+itself would report a failure as a success, so it fails the build (`HRES008`).
+
 A failed call comes back as a tool error, its placeholders filled from the error's data
 (`{message}` is the error's own message). A placeholder the error doesn't have, misspelled or
 left behind when a property was renamed, fails the build (`HRES007`, from Hlibz.Results'

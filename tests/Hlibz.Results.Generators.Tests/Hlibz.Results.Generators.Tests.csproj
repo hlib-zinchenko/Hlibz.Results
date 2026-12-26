@@ -21,6 +21,8 @@
     <ProjectReference Include="..\..\src\Hlibz.Results\Hlibz.Results.csproj" />
     <!-- HRES007 checks ToolErrorOptions.Guide calls: compiled against the real one. -->
     <ProjectReference Include="..\..\src\Hlibz.Results.Mcp\Hlibz.Results.Mcp.csproj" />
+    <!-- HRES008 checks what endpoints and actions return: compiled against the real ASP.NET Core. -->
+    <ProjectReference Include="..\..\src\Hlibz.Results.AspNetCore\Hlibz.Results.AspNetCore.csproj" />
     <ProjectReference Include="..\..\src\Hlibz.Results.Generators\Hlibz.Results.Generators.csproj" />
   </ItemGroup>
 

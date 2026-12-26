@@ -66,6 +66,10 @@ as HTTP responses with one error body and documents each declared error per endp
 turns a failed `ValidationResult` into `ValidationFailed`;
 [Hlibz.Results.Mcp](https://www.nuget.org/packages/Hlibz.Results.Mcp) fails MCP tools with them.
 
+The package carries an
+[agent skill](https://github.com/hlib-zinchenko/Hlibz.Results#agent-skills) that teaches a coding
+agent to use it.
+
 Targets .NET 11 (C# 15 unions). .NET 10 apps stay on 2.x.
 
 ## A family of packages

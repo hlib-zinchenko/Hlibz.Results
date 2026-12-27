@@ -66,7 +66,8 @@ data and about the HTTP side, which is where most of the copy-paste between proj
   rejecting two errors that share a code as a build error.
 - Your code says *what* failed (`Conflict`, `Invalid`, ...); the HTTP code is configuration, so
   400-only and 400/422 teams both fit. Validation error keys follow your JSON naming policy per
-  path segment: `Items[0].UnitPrice` → `items[0].unit_price` under snake_case.
+  path segment: `Items[0].UnitPrice` → `items[0].unit_price` under snake_case. What's in
+  brackets, such as a dictionary's key (`rates['St. Louis']`), is kept as it is.
 
 ## Errors
 

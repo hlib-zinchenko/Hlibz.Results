@@ -1,29 +1,26 @@
+using System.Text.RegularExpressions;
+
 namespace Hlibz.Results.Mcp.Internal;
 
 /// <summary>
-/// Converts a property path such as <c>Items[0].UnitPrice</c> segment by segment, keeping the
-/// dots and indexers: <c>items[0].unitPrice</c> under camelCase. The same as
-/// Hlibz.Results.AspNetCore's, which this package doesn't reference.
+/// Converts a property path such as <c>Items[0].UnitPrice</c> name by name, keeping the dots and
+/// indexers: <c>items[0].unitPrice</c> under camelCase. The same as Hlibz.Results.AspNetCore's,
+/// which this package doesn't reference.
 /// </summary>
-internal static class ValidationKeyFormatter
+internal static partial class ValidationKeyFormatter
 {
-    public static string Format(string key, JsonNamingPolicy? policy)
-    {
-        if (policy is null || key.Length == 0)
-        {
-            return key;
-        }
+    public static string Format(string key, JsonNamingPolicy? policy) =>
+        policy is null
+            ? key
+            : Step().Replace(key, match => match.Groups["name"] is { Success: true } name
+                ? policy.ConvertName(name.Value)
+                : match.Value);
 
-        string[] segments = key.Split('.');
-        for (int index = 0; index < segments.Length; index++)
-        {
-            string segment = segments[index];
-            int indexer = segment.IndexOf('[', StringComparison.Ordinal);
-            string name = indexer < 0 ? segment : segment[..indexer];
-            string rest = indexer < 0 ? string.Empty : segment[indexer..];
-            segments[index] = (name.Length == 0 ? name : policy.ConvertName(name)) + rest;
-        }
-
-        return string.Join('.', segments);
-    }
+    // An indexer, whose dots don't separate names: ['St. Louis'] with ' and \ escaped, as a
+    // JsonException.Path quotes a dictionary's key, or anything else up to its bracket. Or a name,
+    // at the start or after a dot.
+    [GeneratedRegex(
+        @"\['([^'\\]|\\['\\])*'\]|\[[^\[\]]*\]|(?<=^|\.)(?<name>[^.\[]+)",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
+    private static partial Regex Step();
 }

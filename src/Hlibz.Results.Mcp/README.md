@@ -60,7 +60,8 @@ analyzer) and the server's start:
   `context.GetToolError()` once `next` returns; `ToolErrorOptions.OnError` sees every tool error,
   for logging.
 - **Details** are written with the MCP SDK's JSON options, in camelCase like your tools' results.
-  A `ValidationFailed`'s keys are converted too: `items[0].unitPrice`.
+  A `ValidationFailed`'s keys are converted too (`items[0].unitPrice`), except what's in
+  brackets, such as a dictionary's key (`rates['St. Louis']`).
 
 Tools return their value, which the MCP SDK serializes before any filter sees it, so a tool
 unwraps its result with `ValueOrThrow()` (or `ThrowIfFailed()`). Without `WithToolErrors`, the

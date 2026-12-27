@@ -74,7 +74,8 @@ validation_failed` keyed by the JSON path, in every environment). See
 
 Your code says *what* failed; the HTTP code is configuration (422 for `Invalid`, say).
 Validation error keys follow your JSON naming policy per path segment: `Items[0].UnitPrice` →
-`items[0].unit_price` under snake_case.
+`items[0].unit_price` under snake_case. What's in brackets, such as a
+dictionary's key (`rates['St. Louis']`), is kept as it is.
 
 For clients that want one shape for every body, success included, there is an opt-in envelope
 (`ToEnvelopeHttpResult()`, `WithResultEnvelopes()`, or your own shape), which can also be sent
